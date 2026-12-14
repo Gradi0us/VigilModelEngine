@@ -1,0 +1,30 @@
+# Dependencies & builds
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# Python / venv / cache
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Engine runtime workspace & temp artifacts & large weights
+services/engine-api/workspace/
+services/engine-api/uploads/
+services/engine-api/pipeline/analysis/weights/
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.task
+.tmp-prompts/
+screenshots/
+*.blend1
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

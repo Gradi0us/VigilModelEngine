@@ -1,0 +1,48 @@
+# Vigil Model Engine
+
+Standalone Single-Image-to-3D Character & Prop Engine with researched multi-tier anatomical rigging (110 / 220 / 420 / 539 bones), 12–52 ARKit/FACS morph targets, Three.js PBR studio viewport, and pluggable Local CV+Blender / Cloud GPU (Hunyuan3D 2.1, TRELLIS.2, Tripo v3 API) adapters.
+
+## Key Capabilities (v4 Pipeline)
+- **3-Stage Precision Matting**: `BiRefNet_lite` + `ViTMatte-S` + Guided Filter + Degree-2 Polynomial background illumination model (`rich_bg` aware).
+- **Dual-Depth 3D Reconstruction & Contour Hygiene**: Depth Anything V3 Small + DA2 Base fusion, multi-span elliptical volume thickness, sub-pixel SDF iso-contour snapping, Taubin smoothing, and BFS floating-island pruning.
+- **Automatic Per-Part AI Regeneration**: Audits facial features, hands, ornaments, boots, and blurry edge regions, selectively applying `SRVGG-Deblock`, `Real-PLKSR-4x`, `GFPGAN-1.4`, and local `BiRefNet+ViTMatte-HD` with interior boundary guards.
+- **21-Landmark 3D Fingertip Sculpting & Auto-Rigging**: MediaPipe Hand Landmarker + YOLO26m-pose driving high-density fingertip geometry and multi-tier Blender rigs (`ultra-539` down to `mobile-110`).
+- **Gemma 4 Vision Back-View Synthesis**: Infers 180° back clothing, hairstyle length, cape/prop placement from a single front image via local `gemma-Q3_K_M.gguf`.
+
+## Quick Start
+
+```powershell
+# 1. Install Node workspaces (once)
+cd D:\VigilModelEngine
+npm install
+
+# 2. Start Local Python Engine API (port 8787)
+python services/engine-api/server.py
+
+# 3. Start Web Studio (port 5190) in another terminal
+npm run dev
+```
+
+> **Note on Model Weights**: Large local AI weights (`*.onnx`, `*.gguf`, `*.task`, `*.pth`, `*.pt`) under `services/engine-api/pipeline/analysis/weights/` are excluded from Git tracking.
+
+## Multi-Sample Benchmark Suite
+
+```powershell
+# Run all 6 diverse samples + Playwright Chrome 3D Studio verification
+python benchmarks/run_benchmark.py
+
+# Run specific samples (e.g., pending 05 & 06)
+python benchmarks/run_benchmark.py --only 05_lowres_blurry_knight 06_nonhuman_jade_guardian
+```
+
+See [docs/REPORT-v1-multi-sample-benchmark-qa.md](docs/REPORT-v1-multi-sample-benchmark-qa.md) for current 4/6 benchmark metrics and handoff checklist.
+
+## Architecture & Docs
+- `packages/model-schema`: Shared TypeScript contracts, 4 researched rig tier presets, backend definitions, and telemetry schemas.
+- `apps/web-studio`: React 19 + Tailwind CSS v4 + Three.js PBR Viewport + Canvas 2D Timeline (`#0B0D0F` / `#3DC2AE` Vigil Dark Studio design).
+- `services/engine-api`: Zero-external-framework `ThreadingHTTPServer` + SSE job streaming + Blender 5.3 / Real-PLKSR / YOLO26 / DA3+DA2 / Gemma 4 Vision pipeline + cloud adapters.
+- `benchmarks`: 6-sample manifest + automated CV audit & Playwright WebGL verification harness.
+- [docs/DESIGN-v1-vigil-model-engine-deep-research.md](docs/DESIGN-v1-vigil-model-engine-deep-research.md): L5 Deep Research specification covering optimal bone budgets and Image-to-3D + Rigging architecture.
+- [docs/RESEARCH-v1-tripo-ai-architecture-and-vigil-blueprint.md](docs/RESEARCH-v1-tripo-ai-architecture-and-vigil-blueprint.md): Tripo AI architecture study & Vigil blueprint.
+- [docs/RESEARCH-v2-matting-fingertips-contour-and-gemma-backview.md](docs/RESEARCH-v2-matting-fingertips-contour-and-gemma-backview.md): Deep dive on 3-stage matting, 21-landmark fingertips, SDF iso-contouring, and Gemma 4 back-view synthesis.
+- [docs/REPORT-v1-multi-sample-benchmark-qa.md](docs/REPORT-v1-multi-sample-benchmark-qa.md): Multi-sample benchmark report & agent continuation handoff.

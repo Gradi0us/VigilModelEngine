@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" fill="none" role="img" aria-label="Vigil EditPro Logo">
+  <!-- Vigil Graphite Tile Background (#16191A / #0B0D0F ecosystem) -->
+  <rect width="108" height="108" rx="24" fill="#16191A"/>
+  <!-- Vigil Signature Open Watch Ring + Signal State Dot (ported 1:1 from Vigil ic_logo_fg.xml) -->
+  <g transform="translate(54 54) scale(1.3) translate(-54 -54)">
+    <path
+      d="M71.32 44 A20 20 0 1 1 57.47 34.3"
+      stroke="#3DC2AE"
+      stroke-width="7"
+      stroke-linecap="round"
+    />
+    <circle cx="65.47" cy="37.62" r="5" fill="#ECEEEE"/>
+  </g>
+</svg>

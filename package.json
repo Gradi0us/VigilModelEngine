@@ -1,0 +1,19 @@
+{
+  "name": "vigil-model-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vigil Model Engine — Single-Image-to-3D Reconstruction & High-Bone Auto-Rigging Studio",
+  "workspaces": [
+    "packages/model-schema",
+    "apps/web-studio"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=@vigil/web-studio run dev",
+    "build": "npm --workspace=@vigil/model-schema run build && npm --workspace=@vigil/web-studio run build",
+    "typecheck": "npm --workspace=@vigil/model-schema run typecheck && npm --workspace=@vigil/web-studio run typecheck",
+    "api:dev": "python services/engine-api/server.py"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

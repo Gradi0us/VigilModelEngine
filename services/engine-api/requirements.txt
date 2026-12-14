@@ -1,0 +1,18 @@
+# Vigil Model Engine API — runtime uses ONLY the Python stdlib HTTP server
+# (http.server.ThreadingHTTPServer). No fastapi/uvicorn needed.
+#
+# Required for the Local CV + Blender pipeline (pipeline/analysis):
+numpy
+opencv-python
+onnxruntime
+ultralytics
+Pillow
+# Optional (health probe for CUDA / GPU name):
+torch
+# Cloud adapters (httpx preferred, falls back to requests):
+httpx
+requests
+#
+# Optional future migration (NOT required at runtime):
+# fastapi
+# uvicorn

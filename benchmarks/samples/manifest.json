@@ -1,0 +1,56 @@
+[
+  {
+    "id": "01_xianxia_studio_front",
+    "file": "01_xianxia_studio_front.jpg",
+    "label": "Xianxia Male (Studio Gradient)",
+    "rigTier": "ultra-539",
+    "expectedHumanoid": true,
+    "expectedRichBg": false,
+    "focusChecks": "Arm gaps open, smooth contour edges, jade tassel removal on back view, hair & face AI sharpening"
+  },
+  {
+    "id": "02_female_mage_open_hands",
+    "file": "02_female_mage_open_hands.png",
+    "label": "Crimson Mage (Open 5-Finger Hands)",
+    "rigTier": "ultra-539",
+    "expectedHumanoid": true,
+    "expectedRichBg": false,
+    "focusChecks": "All 5 fingers separated cleanly on both hands, MediaPipe 21-landmark bone alignment, long black back hair synthesis"
+  },
+  {
+    "id": "03_cyberpunk_rich_scene",
+    "file": "03_cyberpunk_rich_scene.png",
+    "label": "Cyberpunk Runner (Neon Street Scene)",
+    "rigTier": "hero-420",
+    "expectedHumanoid": true,
+    "expectedRichBg": true,
+    "focusChecks": "Complex neon street detected as hasRichBackground=True with scene_background plate, short silver hair back-view"
+  },
+  {
+    "id": "04_anime_swordswoman_prop",
+    "file": "04_anime_swordswoman_prop.png",
+    "label": "Anime Swordswoman (Katana Prop)",
+    "rigTier": "hero-420",
+    "expectedHumanoid": true,
+    "expectedRichBg": false,
+    "focusChecks": "Thin katana blade preserved, arm/waist gap open, stylized anime face crisp without uncanny artifacts"
+  },
+  {
+    "id": "05_lowres_blurry_knight",
+    "file": "05_lowres_blurry_knight.jpg",
+    "label": "Blurry Low-Res Paladin (360x640 -> AI Rescue)",
+    "rigTier": "aaa-220",
+    "expectedHumanoid": true,
+    "expectedRichBg": false,
+    "focusChecks": "Real-PLKSR 4x + SRVGG-Deblock + GFPGAN 1.4 rescue blurry armor & face textures (+200%+ sharpness gain)"
+  },
+  {
+    "id": "06_nonhuman_jade_guardian",
+    "file": "06_nonhuman_jade_guardian.png",
+    "label": "Non-Humanoid Jade Dragon Guardian",
+    "rigTier": "aaa-220",
+    "expectedHumanoid": false,
+    "expectedRichBg": false,
+    "focusChecks": "isHumanoid=False fallback rig, Gemma 4 identifies non-humanoid statue, zero human hair painted on back"
+  }
+]

@@ -1,0 +1,15 @@
+# Open-Source Tripo-Stack GPU Worker dependencies (NVIDIA CUDA >=16GB VRAM)
+torch>=2.4.0
+torchvision>=0.19.0
+diffusers>=0.32.0
+transformers>=4.48.0
+accelerate>=1.2.0
+huggingface-hub>=0.28.0
+hf-transfer>=0.1.9
+trimesh>=4.6.0
+pygltflib>=1.16.0
+numpy>=1.26.0
+pillow>=11.0.0
+scipy>=1.14.0
+einops>=0.8.0
+omegaconf>=2.3.0
