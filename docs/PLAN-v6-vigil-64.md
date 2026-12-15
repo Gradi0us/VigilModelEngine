@@ -2,6 +2,10 @@
 
 15/12/2026 · Đề xuất dựa trên [kết quả V6.3](REPORT-v6-vigil-63.md). Các ngưỡng sau là điều kiện nghiệm thu đề xuất.
 
+## Điều chỉnh ưu tiên · 15/12/2026
+
+Theo yêu cầu mới, tạm hoãn mobile và mọi điều kiện nghiệm thu Android bên dưới. Tập trung chất lượng desktop offline. [Thử nghiệm Vigil Model](GUIDE-v1-vigil-model.md) đã nối phân tích chiều sâu vào vật liệu vải. Tiếp theo đo sai số vai, mép tay áo và chuyển độ sâu đáng tin cậy sang hình học thực. Chưa chốt V6.4.
+
 ## 1 · Khóa phép đo trước khi sửa
 
 - [ ] Giữ nguyên camera, chuẩn hóa, ánh sáng, cấu hình 400k và cách chấm V6.3. Lưu ảnh, phiên bản, seed, thời gian từng bước và RAM đỉnh. Đo riêng máy tính và Android ở 300k, 400k, 500k. Giữ chế độ cục bộ và hạ độ phân giải trung gian khi thiếu RAM.

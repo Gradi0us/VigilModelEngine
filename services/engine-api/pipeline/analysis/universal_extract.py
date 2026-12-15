@@ -40,7 +40,7 @@ from gemma_backview import (  # noqa: E402
 from part_ai_refiner import refine_parts_with_ai  # noqa: E402
 
 WEIGHTS_DIR = resolve_weights_dir()
-DA3_PY = Path(r"D:\Vivo\.venv_tflite\Scripts\python.exe")
+DA3_PY = Path(os.getenv("VIGIL_DA3_PY", r"D:\Vivo\.venv_tflite\Scripts\python.exe"))
 PLKSR_ONNX = Path(r"D:\Vivo\vigil_bench\zoom_models\real_plksr_detail_4x_fp16.onnx")
 VITMATTE_DEFAULT = Path(r"D:\Vivo\vigil_bench\vitmatte_s.onnx")
 DA2_REPO = "depth-anything/Depth-Anything-V2-Base-hf"
@@ -370,13 +370,13 @@ def dilate_foreground_colors(
     return np.clip(accum, 0, 255).astype(np.uint8)
 
 
-def estimate_dual_depth(img_bgr: np.ndarray, out_dir: Path) -> tuple[np.ndarray, np.ndarray]:
+def estimate_dual_depth(img_bgr: np.ndarray, out_dir: Path, *, offline=False, used=None) -> tuple[np.ndarray, np.ndarray]:
     print("[3/6] Computing Anti-Banding DA3 Small + DA2 Base Dual-Depth...", flush=True)
     h, w = img_bgr.shape[:2]
     rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
-    proc = AutoImageProcessor.from_pretrained(DA2_REPO)
-    da2_model = AutoModelForDepthEstimation.from_pretrained(DA2_REPO)
+    proc = AutoImageProcessor.from_pretrained(DA2_REPO, local_files_only=offline)
+    da2_model = AutoModelForDepthEstimation.from_pretrained(DA2_REPO, local_files_only=offline)
     da2_model.eval()
     inputs = proc(images=Image.fromarray(rgb), return_tensors="pt")
     with torch.no_grad():
@@ -384,6 +384,7 @@ def estimate_dual_depth(img_bgr: np.ndarray, out_dir: Path) -> tuple[np.ndarray,
     da2 = torch.nn.functional.interpolate(pred.unsqueeze(1), size=(h, w), mode="bicubic", align_corners=False)[0, 0].cpu().numpy()
     da2_norm = ((da2 - da2.min()) / max(1e-6, float(da2.max() - da2.min()))).astype(np.float32)
 
+    if used is not None: used.append("DA2-Base")
     fused = da2_norm.copy()
     if DA3_PY.is_file():
         try:
@@ -407,6 +408,7 @@ def estimate_dual_depth(img_bgr: np.ndarray, out_dir: Path) -> tuple[np.ndarray,
                 da3_smooth = cv2.GaussianBlur(da3_norm, (0, 0), sigmaX=sig, sigmaY=sig)
                 da2_low = cv2.GaussianBlur(da2_norm, (0, 0), sigmaX=sig, sigmaY=sig)
                 fused = np.clip(0.45 * da3_smooth + 0.55 * da2_low + 0.85 * (da2_norm - da2_low), 0.0, 1.0).astype(np.float32)
+                if used is not None: used.append("DA3-Small")
                 print("  -> DA3 (anti-band smoothed) + DA2 Base fused cleanly", flush=True)
         except Exception as exc:  # noqa: BLE001
             print(f"  -> DA3 skipped ({exc}); using DA2 Base", flush=True)

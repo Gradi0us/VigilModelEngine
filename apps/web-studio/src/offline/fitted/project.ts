@@ -18,7 +18,25 @@ export function raster(w:number,h:number,px:number,py:number,qx:number,qy:number
   }
 }
 
-export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:number,recover:boolean,hints?:import('../regalia').DetailSpec['details']){
+type Field=import('../regalia').DetailSpec['clothField'];
+function decoder(field:Field){
+  if(!field)return;
+  const {width:w,height:h,data,box}=field;
+  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>1536||h>1536||
+    !Array.isArray(box)||box.length!==4||!box.every(Number.isFinite)||box[2]<=0||box[3]<=0||
+    typeof data!=='string'||data.length!==4*Math.ceil(w*h/3))return;
+  let raw:string;
+  try{raw=atob(data);}catch{return;}
+  if(raw.length!==w*h)return;
+  const signal=Int8Array.from(raw,c=>c.charCodeAt(0));
+  return (x:number,y:number)=>{
+    const u=Math.floor((x-box[0])*w/box[2]),v=Math.floor((y-box[1])*h/box[3]);
+    return u<0||v<0||u>=w||v>=h?0:clamp(signal[v*w+u],-18,18);
+  };
+}
+
+export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:number,recover:boolean,hints?:import('../regalia').DetailSpec['details'],field?:Field){
+  const sample=decoder(field);
   const {image,mask,bounds}=a, {width:w,height:h,data}=image;
   const z=new Float32Array(w*h).fill(-999);
   const meshes=group.children.filter((obj):obj is THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>=>obj instanceof THREE.Mesh);
@@ -57,6 +75,7 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
     const backHead=obj.name==='head_rear';
     const boot=/^(boot_|sole_)/.test(obj.name);
     const cloth=/^(trouser_|robe_|jacket_|outer_|collar_|sleeve_|shoulder_)/.test(obj.name);
+    const depth=cloth&&sample&&!/^(trouser_|sleeve_)/.test(obj.name)?new Int8Array(width*height):undefined;
     let covered=0;
     for(let i=0;i<idx.count;i+=g.userData.exterior?6:3){
       if(g.userData.exterior&&i>=6*g.userData.exterior)break;
@@ -101,6 +120,7 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
           const bot=data[off+k+4*w]*(1-dx)+data[off+k+4*w+4]*dx;
           rgba[dst+k]=clamp(Math.round(base[k]*(1-factor)+(top*(1-dy)+bot*dy)*factor),0,255);
         }
+        if(depth&&sample)depth[v*width+u]=sample((x+.5)/w,(y+.5)/h);
         painted[v*width+u]=1;covered++;
       });
     }
@@ -230,7 +250,7 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       const pixels=new Uint8Array(width*height*4);
       const rough=new Uint8Array(width*height*4);
       const grain=hints?.fabric==='satin'?1.2:hints?.fabric==='leather'?2:3.6;
-      const light=(i:number)=>(rgba[i*4]+2*rgba[i*4+1]+rgba[i*4+2])*.25;
+      const light=(i:number)=>(rgba[i*4]+2*rgba[i*4+1]+rgba[i*4+2])*.25+(depth?.[i]??0);
       for(let i=0;i<width*height;i++){
         const x=i%width,y=Math.floor(i/width);
         const warp=grain*Math.sin(2.2*x+.39*y);
@@ -254,7 +274,7 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       satin.magFilter=THREE.LinearFilter;satin.minFilter=THREE.LinearMipmapLinearFilter;
       satin.generateMipmaps=true;satin.needsUpdate=true;
       m.roughnessMap=satin;
-      obj.userData.weave={fabric:hints?.fabric??'unknown',estimated:true,grain};
+      obj.userData.weave={fabric:hints?.fabric??'unknown',estimated:true,grain,depthTexels:depth?.reduce((n,v)=>n+Number(v!==0),0)};
     }
     m.emissiveMap=map;m.emissive.set(0xffffff);m.emissiveIntensity=cloth ? .32 : boot ? .28 : .21;
   }

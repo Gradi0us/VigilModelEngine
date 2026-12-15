@@ -60,8 +60,10 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
       try{await review(group,analysis,data.config.gemmaReviewPasses??2);}
       catch{analysis.warnings.push('Không có dịch vụ kiểm tra Gemma. Giữ bản dựng hiện tại.');}
     }
+    if(data.spec?.vigilModel && !group.children.some(n=>n.userData.weave?.depthTexels))
+      analysis.warnings.push('Chưa đủ dữ liệu chiều sâu trên vải. Giữ vật liệu gốc.');
     if(!fitted) addTextiles(group, analysis, data.spec);
-    group.userData.vigil = { matte:isolated?.method, gemma:data.spec ? {...data.spec,portrait:undefined,matte:undefined} : undefined, face:portrait?.info, profile: analysis.profileFit, proportions: analysis.proportions, sourceBounds: analysis.bounds, warnings: analysis.warnings };
+    group.userData.vigil = { matte:isolated?.method, gemma:data.spec ? {...data.spec,clothField:undefined,portrait:undefined,matte:undefined} : undefined, face:portrait?.info, profile: analysis.profileFit, proportions: analysis.proportions, sourceBounds: analysis.bounds, warnings: analysis.warnings };
     group.updateMatrixWorld(true);
     let triangles = 0, vertices = 0, boneCount = 0, morphCount = 0;
     group.traverse(node => {

@@ -1,5 +1,7 @@
 # Vigil Model Engine
 
+[Thử nghiệm Vigil Model · Desktop HQ](docs/GUIDE-v1-vigil-model.md) · Dựng offline, ưu tiên chất lượng desktop.
+
 ## Vigil Engine · V6.3 thử nghiệm
 
 [Đánh giá từng bước](docs/REPORT-v6-vigil-63.md) · [Kế hoạch V6.4](docs/PLAN-v6-vigil-64.md) · [Số liệu](docs/benchmarks/v6.3-runs.json)

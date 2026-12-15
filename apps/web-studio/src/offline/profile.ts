@@ -1,8 +1,10 @@
-import {gemmaEndpoint} from './gemmaEndpoint';
+import {gemmaEndpoint,vigilProfile} from './gemmaEndpoint';
 import type {DetailSpec} from './regalia';
 
-const profiles=new WeakMap<File,Promise<DetailSpec>>();
-export async function profileFor(file:File,previous?:File){
+const desktop=new WeakMap<File,Promise<DetailSpec>>();
+const basic=new WeakMap<File,Promise<DetailSpec>>();
+export async function profileFor(file:File,previous?:File,quality=false){
+  const profiles=quality?desktop:basic;
   if(!previous){
     const existing=profiles.get(file);
     if(existing)return existing;
@@ -10,10 +12,10 @@ export async function profileFor(file:File,previous?:File){
   const request=(async()=>{
     let spec;
     if(previous){
-      if(previous.size>512*1024) throw Error('Gemma JSON > 512 KB');
+      if(previous.size>8*1024*1024) throw Error('Gemma JSON > 8 MB');
       spec=JSON.parse(await previous.text());
     }else{
-      const response=await fetch(gemmaEndpoint+'details',{
+      const response=await fetch(quality?vigilProfile:gemmaEndpoint+'details',{
         method:'POST',body:file,signal:AbortSignal.timeout(1020000)
       }).catch(()=>{throw Error('Không kết nối được Gemma. Mở Engine API hoặc chọn JSON đã quét.');});
       spec=await response.json();

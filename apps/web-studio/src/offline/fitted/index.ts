@@ -52,7 +52,7 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   tailor(b);
   b.finish();
   for(const m of b.group.children)if(m instanceof THREE.Mesh)m.userData.layer=materialLayer(m.name);
-  project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details);
+  project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details,spec?.clothField);
   b.group.userData.autoLOD=cfg.generateLODs!==false;
   allocate(b);
   validateGrip(b.group);

@@ -536,6 +536,8 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
         try:
             if path == "/api/gemma/review":
                 return self._gemma_details(review=True)
+            if path == "/api/vigil/profile":
+                return self._gemma_details(vigil=True)
             if path == "/api/gemma/details":
                 return self._gemma_details()
             if path == "/api/generate":
@@ -561,7 +563,7 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
             traceback.print_exc()
             return self._error(500, f"{type(exc).__name__}: {exc}")
 
-    def _gemma_details(self, review=False):
+    def _gemma_details(self, review=False, vigil=False):
         origin = urlparse(self.headers.get("Origin", ""))
         if origin.hostname not in {"localhost", "127.0.0.1", "::1", "tauri.localhost"}:
             return self._error(403, "Local Studio only")
@@ -575,7 +577,7 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
                 image = Path(tmp)/"front.img"
                 image.write_bytes(self.rfile.read(length))
                 result = Path(tmp)/"details.json"
-                script = ENGINE_DIR/"pipeline"/"analysis"/"gemma_details.py"
+                script = ENGINE_DIR/"pipeline"/"analysis"/("vigil_model.py" if vigil else "gemma_details.py")
                 proc = subprocess.run([sys.executable, str(script), str(image), str(result)]+(["--review"] if review else []),
                                       capture_output=True, timeout=1000)
                 if proc.returncode:

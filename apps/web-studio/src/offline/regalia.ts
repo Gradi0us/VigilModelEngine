@@ -4,6 +4,8 @@ import {blend, rigid, type characterRig} from './geometry/rig';
 
 import type {DetailTexture} from './restore';
 export interface DetailSpec {
+  clothField?:{box:number[];width:number;height:number;data:string};
+  vigilModel?:{models:string[];cached:boolean;applied:boolean;skip?:string};
   portrait?:DetailTexture;
   matte?:import('./cutout').PersonMatte;
   engine:string; sha256:string; weights:string;

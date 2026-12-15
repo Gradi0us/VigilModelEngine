@@ -87,8 +87,8 @@ export function generateOffline(file: File, config: GenerationConfig, face?:File
   const start = async () => {
     let spec;
     if (gemma) {
-      emit({status:'running',progress:.03,stageLabel:'Gemma Vision · Quét trang phục'});
-      try{spec=await profileFor(file,gemma instanceof File?gemma:undefined);}
+      emit({status:'running',progress:.03,stageLabel:'Vigil Model · Quét tư thế, độ sâu và trang phục'});
+      try{spec=await profileFor(file,gemma instanceof File?gemma:undefined,true);}
       catch(error){
         if(gemma instanceof File)throw error;
         emit({status:'running',progress:.05,stageLabel:'Gemma không khả dụng. Đang dựng bằng thuật toán cục bộ.'});
