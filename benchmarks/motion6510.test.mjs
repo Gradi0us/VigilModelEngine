@@ -58,8 +58,13 @@ test('locomotion tracks bind to bones, loop and compensate the cuff',()=>{
     const outer=group.getObjectByName('outer_robe_panel_L');
     const inner=group.getObjectByName('robe_inner_skirt');
     assert.notEqual(outer.geometry.attributes.skinIndex.getX(0),inner.geometry.attributes.skinIndex.getX(0));
+    const jump=group.animations.find(c=>c.name==='Jump_Cycle');
+    const height=jump.tracks.find(t=>t.name==='hips.position').values.filter((_,i)=>i%3===1);
+    assert.ok(Math.min(...height)<.75&&Math.max(...height)>1.14);
+    assert.ok(jump.tracks.find(t=>t.name==='upperarm_L.position').values[1]<
+      jump.tracks.find(t=>t.name==='upperarm_L.position').values[3*21+1]);
     const mixer=new THREE.AnimationMixer(group);
-    for(const name of ['Walk_Cycle','Run_Cycle','Climb_Cycle','Squat_Test']){
+    for(const name of ['Walk_Cycle','Run_Cycle','Climb_Cycle','Squat_Test','Jump_Cycle']){
       const clip=group.animations.find(c=>c.name===name);
       assert.ok(clip.validate());
       assert.equal(new Set(clip.tracks.map(t=>t.name)).size,clip.tracks.length);

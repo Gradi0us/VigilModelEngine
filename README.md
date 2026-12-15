@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.13 · Chuyển động tóc, mặt, vai và phụ kiện
+
+[Checklist và kết quả trên GLB](docs/REPORT-v6-vigil-6513.md) · Tách chuyển động tóc dài, thêm clip nhảy, chớp mắt và điều chỉnh tay áo theo thân. Cần dựng mới để nhận đủ các kênh chuyển động.
+
+![Giao nhau giữa tóc và trang phục](docs/benchmarks/v6.5.13-hair.png)
+
 ## V6.5.12 · Chuyển động riêng cho bốn lớp áo dài
 
 [Phương pháp, checklist và giới hạn](docs/REPORT-v6-vigil-6512.md) · Tạo chuyển động theo vùng chân và giày đi qua, sau đó ghi vào GLB. Kiểm tra 320 tư thế của mẫu một triệu tam giác.

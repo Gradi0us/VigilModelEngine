@@ -134,6 +134,10 @@ export function allocate(b:Pick<Builder,'cfg'|'group'>){
     const factors=list.map(m=>{
       const n=m.name;
       if(n==='head_face')return 10;
+      // Long free ends and hanging cuffs need more bending samples than
+      // the rigid cap and fixed decorative bands in the same budget.
+      if(/^hair_back_lock_|^hair_ponytail|^sleeve_drape_/.test(n))
+        return 1.65*Math.sqrt(count(m))*Math.sqrt(Math.max(.005,m.geometry.boundingSphere?.radius??.1));
       if(name==='head')return n==='head_rear'?1:.22;
       if(name==='hands'&&n.startsWith('nail'))return 0;
       return Math.sqrt(count(m))*Math.sqrt(Math.max(.005,m.geometry.boundingSphere?.radius??.1));

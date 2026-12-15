@@ -23,7 +23,11 @@ const BONES = [
 const pos = (x: number) => Math.max(0, x);
 const ease = (p: number) => (1 - Math.cos(TAU * p)) / 2; // 0 -> 1 -> 0 over a cycle
 
-function sample(name: string, duration: number, pose: (p: number) => Pose, keys = 41): THREE.AnimationClip {
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const ss = (a: number, b: number, p: number) => { const t = clamp01((p - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+function sample(name: string, duration: number, pose: (p: number) => Pose, keys = 41,
+  height?: (p: number, ground: number) => number): THREE.AnimationClip {
   const times: number[] = [];
   const values = new Map<string, number[]>(BONES.map(b => [b, []]));
   const prev = new Map<string, THREE.Quaternion>();
@@ -45,12 +49,14 @@ function sample(name: string, duration: number, pose: (p: number) => Pose, keys 
   // Compensate for leg shortening in the 0.88 m hips / 0.11 m ankle rig.
   if(name!=='Climb_Cycle'){
     const coords=times.flatMap((_,i)=>{
-      const frame=pose(i/(keys-1));
+      const p=i===keys-1?0:i/(keys-1); // same phase as rotations -> exact loop closure
+      const frame=pose(p);
       const extension=Math.max(...SIDES.map(([s])=>{
         const a=frame.hips[0]+frame['thigh_'+s][0];
         return .41*Math.cos(a)+.35*Math.cos(a+frame['calf_'+s][0]);
       }));
-      return [0,Math.max(name==='Run_Cycle'?.81:0,.12+extension),0];
+      const ground=Math.max(name==='Run_Cycle'?.81:0,.12+extension);
+      return [0,height?height(p,ground):ground,0];
     });
     tracks.push(new THREE.VectorKeyframeTrack('hips.position',times,coords));
   }
@@ -94,10 +100,11 @@ function walkPrimary(p: number): Pose {
     out['thigh_' + s] = [thigh, 0, sign * 0.02];
     out['calf_' + s] = [knee, 0, 0];
     const toeOff = 0.23 * pos(Math.cos(u - Math.PI)) ** 8;
-    out['foot_' + s] = [flatFoot(hipsX, thigh, knee) + toeOff - 0.12 * swing, 0, 0];
+    const heelStrike = 0.14 * pos(Math.cos(u)) ** 6; // dorsiflexed ankle at initial contact
+    out['foot_' + s] = [flatFoot(hipsX, thigh, knee) + toeOff - 0.12 * swing - heelStrike, 0, 0];
     const arm = 0.24 * Math.cos(u); // contralateral: arm back when same-side leg forward
-    out['upperarm_' + s] = [arm, 0, sign * 0.06];
-    out['forearm_' + s] = [-0.18 - 0.12 * pos(-Math.cos(u)), 0, 0];
+    out['upperarm_' + s] = [arm, sign * 0.03 * Math.cos(u), sign * 0.06];
+    out['forearm_' + s] = [-0.18 - 0.12 * pos(-Math.cos(u - 0.4)), 0, 0]; // elbow lags shoulder
     out['hand_' + s] = [0.05 * Math.cos(u - 0.6), 0, 0];
   }
   return out;
@@ -121,8 +128,8 @@ function runPrimary(p: number): Pose {
     out['thigh_' + s] = [thigh, 0, sign * 0.025];
     out['calf_' + s] = [knee, 0, 0];
     out['foot_' + s] = [flatFoot(hipsX, thigh, knee) + 0.3 * pos(Math.sin(u - 0.6 * Math.PI)) - 0.15 * swing, 0, 0];
-    out['upperarm_' + s] = [0.55 * Math.cos(u) + 0.05, 0, sign * 0.1];
-    out['forearm_' + s] = [-1.25 - 0.25 * pos(-Math.cos(u)), 0, 0];
+    out['upperarm_' + s] = [0.55 * Math.cos(u) + 0.05, sign * 0.08 * Math.cos(u), sign * 0.1]; // slight cross-body
+    out['forearm_' + s] = [-1.25 - 0.25 * pos(-Math.cos(u - 0.35)), 0, 0];
     out['hand_' + s] = [0.08 * Math.cos(u - 0.7), 0, 0];
   }
   return out;
@@ -177,6 +184,46 @@ function squatPrimary(p: number): Pose {
   return out;
 }
 
+// Vertical jump: stand -> anticipation crouch -> takeoff -> parabolic flight -> landing absorb -> recover.
+const jumpAnt = (p: number) => ss(0.08, 0.30, p) * (1 - ss(0.32, 0.42, p));
+const jumpLand = (p: number) => 0.75 * ss(0.69, 0.76, p) * (1 - ss(0.78, 0.98, p));
+const jumpToe = (p: number) => ss(0.34, 0.42, p) * (1 - ss(0.62, 0.71, p));
+const jumpAir = (p: number) => ss(0.38, 0.43, p) * (1 - ss(0.69, 0.72, p));
+const jumpFlight = (p: number) => clamp01((p - 0.42) / 0.28);
+
+function jumpPrimary(p: number): Pose {
+  const out: Pose = {};
+  const lagged = (q: number) => jumpAnt(q) + jumpLand(q);
+  const c = lagged(p), cLag = lagged((p - 0.03 + 1) % 1), cLag2 = lagged((p - 0.06 + 1) % 1);
+  const f = jumpFlight(p), air = Math.sin(Math.PI * f) * (f > 0 && f < 1 ? 1 : 0);
+  const up = ss(0.30, 0.44, p) * (1 - ss(0.50, 0.74, p)); // arm drive overhead
+  const toe = jumpToe(p);
+  const hipsX = 0.45 * c - 0.06 * air;
+  out.hips = [hipsX, 0, 0];
+  out.spine = [0.10 * cLag - 0.05 * air, 0, 0];   // spine follows hips with lag
+  out.chest = [0.08 * cLag2 - 0.04 * air, 0, 0];  // chest lags further
+  out.neck = [-0.22 * cLag - 0.08 * up, 0, 0];     // keep gaze level, look up at takeoff
+  out.head = [-0.22 * cLag2 - 0.06 * up + 0.05 * air, 0, 0];
+  for (const [s] of SIDES) {
+    const sign = s === 'L' ? 1 : -1;
+    const thigh = -1.1 * c - hipsX - 0.4 * air;
+    const knee = 1.6 * c + 0.6 * air;
+    out['thigh_' + s] = [thigh, 0, sign * (0.03 + 0.06 * c)];
+    out['calf_' + s] = [knee, 0, -sign * 0.03 * c];
+    out['foot_' + s] = [flatFoot(hipsX, thigh, knee) + 0.7 * toe, 0, 0];
+    const ant = jumpAnt(p), land = jumpLand(p);
+    out['upperarm_' + s] = [0.8 * ant - 2.6 * up - 0.6 * land, 0, sign * (0.08 + 0.15 * up + 0.2 * land)];
+    out['forearm_' + s] = [-0.15 - 0.35 * up - 0.4 * land - 0.2 * ant, 0, 0];
+    out['hand_' + s] = [0.35 * jumpAnt((p - 0.03 + 1) % 1) - 0.25 * up + 0.2 * land, 0, 0];
+  }
+  return out;
+}
+
+const jumpHeight = (p: number, ground: number) => {
+  const f = jumpFlight(p), a = jumpAir(p);
+  return (1 - a) * (ground + 0.08 * jumpToe(p)) + a * (0.96 + (9.81*(1.6*.28)**2/8) * 4 * f * (1 - f));
+};
+
 function withSecondary(primary: (p: number) => Pose, lag: number, gain: number) {
   return (p: number): Pose => {
     const out = primary(p);
@@ -191,6 +238,7 @@ export function movementClips(sway=1): THREE.AnimationClip[] {
     sample('Run_Cycle', 0.7, withSecondary(runPrimary, 0.08, 0.8)),
     sample('Climb_Cycle', 1.8, withSecondary(climbPrimary, 0.05, 0.6)),
     sample('Squat_Test', 2.4, withSecondary(squatPrimary, 0.04, 0.5)),
+    sample('Jump_Cycle', 1.6, withSecondary(jumpPrimary, 0.05, 0.7), 41, jumpHeight),
   ];
   if(sway!==1)for(const clip of clips)for(const track of clip.tracks){
     if(!/^(cloth_|sash_tie)/.test(track.name))continue;

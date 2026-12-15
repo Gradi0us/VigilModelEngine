@@ -145,7 +145,7 @@ export function AnimationTimeline() {
   const selectClip = useStudioStore(s=>s.setActiveClip);
   const labels:Record<string,string>={
     Idle_Breathing:t('Đứng nghỉ','Idle'), Walk_Cycle:t('Đi bộ','Walk'),
-    Run_Cycle:t('Chạy bộ','Run'), Climb_Cycle:t('Leo trèo','Climb'),
+    Jump_Cycle:t('Nhảy','Jump'), Run_Cycle:t('Chạy bộ','Run'), Climb_Cycle:t('Leo trèo','Climb'),
     Squat_Test:t('Ngồi xổm','Squat'), Hand_Grip:t('Nắm tay','Grip')
   };
   const canvasRef = useRef<HTMLCanvasElement>(null);

@@ -6,6 +6,10 @@ from mathutils.bvhtree import BVHTree
 import numpy as np
 
 def audit(path, step):
+    if step<=0 or step>40:raise ValueError('Step must be in (0, 40]')
+    if '--hair' in sys.argv and '--sleeves' in sys.argv:raise ValueError('Choose one audit mode')
+    hair = '--hair' in sys.argv
+    sleeves = '--sleeves' in sys.argv
     data = Path(path).read_bytes()
     length = struct.unpack_from('<I',data,12)[0]
     g = json.loads(data[20:20+length])
@@ -19,7 +23,11 @@ def audit(path, step):
     parts = {}
     for node in nodes:
         n = node.get('name','')
-        if not n.startswith(('robe_inner_skirt','robe_apron','robe_lining_','outer_robe_panel_','body_leg_','boot_')): continue
+        if sleeves:
+            if not n.startswith(('sleeve_','jacket_front_','body_torso','jacket_back_','robe_inner_tunic','jacket_torso','waist_sash')): continue
+        elif hair:
+            if not n.startswith(('hair_back_lock_','hair_ponytail','jacket_back_','robe_yoke','body_torso','waist_sash','outer_robe_panel_','robe_lining_','robe_inner_skirt','robe_inner_tunic','jacket_torso')): continue
+        elif not n.startswith(('robe_inner_skirt','robe_apron','robe_lining_','outer_robe_panel_','body_leg_','boot_')): continue
         mesh = g['meshes'][node['mesh']]['primitives'][0]
         a = mesh['attributes']
         p = arr(a['POSITION'])
@@ -50,22 +58,27 @@ def audit(path, step):
         totals = [0,0]
         for x,y in itertools.combinations(trees,2):
             a,b = [n.startswith(('body_leg','boot')) for n in (x,y)]
-            if a and b: continue
+            if hair or sleeves:
+                prefix='sleeve_' if sleeves else 'hair_'
+                if x.startswith(prefix)==y.startswith(prefix):continue
+                a,b = [n.startswith('body_') for n in (x,y)]
+            elif a and b: continue
             size=len(trees[x].overlap(trees[y]))
             totals[int(a or b)] += size
         return totals
-    if not any(n.startswith('robe_inner_skirt') for n in parts):
-        print(path, 'no long skirt, skipped')
+    if not any(n.startswith('sleeve_' if sleeves else 'hair_' if hair else 'robe_inner_skirt') for n in parts):
+        print(path, 'missing geometry for selected audit, skipped')
         return
     print(path, 'rest',frame({}),flush=True)
     for clip in g['animations']:
-        if clip['name'] not in ('Walk_Cycle','Run_Cycle','Climb_Cycle','Squat_Test'): continue
+        if clip['name'] not in ('Walk_Cycle','Run_Cycle','Climb_Cycle','Squat_Test','Jump_Cycle'): continue
         rows=[]
         for k in np.arange(0,40,step):
             k0=int(k)
             t=float(k-k0)
             pose={}
             for channel in clip['channels']:
+                if channel['target']['path']=='weights':continue
                 sm=clip['samplers'][channel['sampler']]
                 assert len(arr(sm['input']))==41
                 a,b=arr(sm['output'])[k0:k0+2]
@@ -79,4 +92,5 @@ def audit(path, step):
         print(clip['name'],len(rows),'samples, sum',np.sum(rows,axis=0).tolist(),flush=True)
 if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+1:]
-    for path in args[1:]: audit(path,float(args[0]))
+    for path in args[1:]:
+        if path not in ('--hair','--sleeves'): audit(path,float(args[0]))

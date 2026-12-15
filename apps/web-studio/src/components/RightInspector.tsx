@@ -274,7 +274,7 @@ function GenerateTab() {
       <Section title={t('Cấu hình', 'Configuration')}>
         <div className="space-y-2">
           {offline && <>
-            <Toggle label="V6.5.12 · Desktop HQ (Multi-GPU)" checked={!!gemma} onChange={setGemma} />
+            <Toggle label="V6.5.13 · Desktop HQ (Multi-GPU)" checked={!!gemma} onChange={setGemma} />
             {gemma && <div className="space-y-1 text-[11px] text-[#9BA3AA]">
               <p>{t('V6.5: Gemma, YOLO26, DA3/DA2 đa GPU, Real-PLKSR và tự kiểm chứng họa tiết mặt sau. Nạp JSON để dùng lại.', 'V6.5: Local Gemma, YOLO26, multi-GPU DA3/DA2, Real-PLKSR and self-validated rear pattern recovery. Import JSON to reuse a scan.')}</p>
               <input type="file" accept=".json" aria-label="Gemma JSON" className="w-full" onChange={e=>setGemma(e.target.files?.[0]??true)} />

@@ -2,6 +2,9 @@ import {sectionDepth,materialLayer} from './layers';
 import {validateGrip} from './skinWeights';
 import {bindingOcclusion} from './occlusion';
 import {drape} from './drape';
+import {fitArmholes} from './armholes';
+import {facialMotion} from './facialMotion';
+import {secondaryMotion} from './secondaryMotion';
 import {bindLongRobe} from './clothWeights';
 import {allocate} from './allocate';
 import type {HandScans} from './hands';
@@ -94,7 +97,10 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
     }
   }
   bindLongRobe(b.group,cfg.enableClothSim===false?0:cfg.clothMotion??1);
+  fitArmholes(b.group);
+  secondaryMotion(b.group,cfg.enableClothSim===false?0:cfg.clothMotion??1);
+  facialMotion(b.group);
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.5.12',usedBackRef:!!backRef,measurements,gapRows};
+  b.group.userData.fit={version:'6.5.13',usedBackRef:!!backRef,measurements,gapRows};
   return b.group;
 }

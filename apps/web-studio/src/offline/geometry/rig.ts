@@ -101,6 +101,30 @@ export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit,s
         clip.tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',Array.from(times),values));
       }
     }
+    // Clavicle elevation and slight protraction when reaching overhead.
+    for(const clip of group.animations){
+      for(const s of ['L','R']){
+        const arm=bones[ids.get('upperarm_'+s)!];
+        const rot=clip.tracks.find(t=>t.name===arm.name+'.quaternion');
+        if(!rot)continue;
+        const times=Array.from(rot.times);
+        const positions=times.flatMap((_,i)=>{
+          const q=new THREE.Quaternion().fromArray(rot.values,i*4);
+          const axis=new THREE.Vector3(0,-1,0).applyQuaternion(q);
+          const lift=THREE.MathUtils.smoothstep(axis.y,-.65,.9);
+          return [arm.position.x*(1-.045*lift),arm.position.y+.028*lift,arm.position.z+.017*axis.z];
+        });
+        clip.tracks.push(new THREE.VectorKeyframeTrack(arm.name+'.position',times,positions));
+        const effort=clip.name==='Run_Cycle'?.46:clip.name==='Climb_Cycle'?.52:.15;
+        for(const finger of bones.filter(b=>b.name.startsWith('digit_'+s+'_'))){
+          const axis=new THREE.Vector3().fromArray(finger.userData.flexAxis??[1,0,0]).normalize();
+          const amplitude=effort*(finger.name.includes('thumb')?.32:finger.name.endsWith('_1')?.88:.6);
+          const values=times.flatMap(t=>new THREE.Quaternion().setFromAxisAngle(axis,amplitude*
+            (1+.31*Math.sin(2*Math.PI*t/clip.duration+(s==='L'?0:Math.PI)))).toArray());
+          clip.tracks.push(new THREE.QuaternionKeyframeTrack(finger.name+'.quaternion',times,values));
+        }
+      }
+    }
     const curl=bones.filter(b=>b.name.startsWith('digit_')).map(b=>{
       const angle=b.name.includes('thumb')?.32:b.name.endsWith('_1')?.94:.58;
       const axis=new THREE.Vector3().fromArray(b.userData.flexAxis??[1,0,0]).normalize();
