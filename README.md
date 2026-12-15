@@ -1,5 +1,12 @@
 # Vigil Model Engine
 
+### V6.5.14 · Bản vá dáng dang tay
+
+- [x] Kiểm tra bề ngang đầu, tay và thân dưới trước khi loại ảnh toàn thân rộng. Đo mặt cắt chéo ống tay loe và vị trí cổ tay từng bên.
+- [x] Khống chế giao điểm cổ áo trên ảnh có búi tóc cao. Loại nền phẳng nối với biên ảnh trong khoảng trống giữa tay và thân khi dùng tách tự động.
+- [x] Kiểm tra một cặp ảnh minh họa trước và sau, không dùng Gemma. Cùng 400.000 tam giác, chuyển từ 23 sang 459 xương và dùng được ảnh lưng. IoU đường bao chiếu thẳng ở tư thế nghỉ từ 71,9% lên 88,3% khi chuẩn hóa chiều cao 720 px và căn giữa. Phép đo riêng trên mẫu nền trắng, chưa đo độ khớp màu hay chi tiết. Còn sáng viền vai và lẫn tóc vào màu áo sau.
+- [x] Giữ bản đối chiếu và dữ liệu gốc cục bộ. Chạy thử nhận diện với `node --test benchmarks/open_arms.test.mjs`.
+
 ### V6.5.14 · Bản vá tách nền đa góc
 
 Bật **Tách nền người** trong Studio offline rồi thêm ảnh thật vào ô **Sau** hoặc **Trái**. Ảnh gốc vẫn nằm trong ô tải lên. Cuộn xuống dưới các ô để kiểm tra nền ô vuông, sửa viền hoặc tải PNG riêng cho từng góc. Đợi tách HD hoặc áp dụng viền trước khi dựng. Ảnh sau dùng để chiếu màu lên lưng, ảnh trái dùng để ước lượng độ dày. Nếu ảnh sau không hợp lệ hoặc trùng ảnh trước lật, xem cảnh báo trong nhật ký.

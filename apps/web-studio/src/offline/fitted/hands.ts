@@ -20,7 +20,7 @@ export async function scanHands(file:File,url:string,a:CharacterAnalysis):Promis
   }finally{w.terminate();}
 }
 
-export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number,wx:number,wrist:number,fallback=false,reach=0,stable=false):void{
+export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number,wx:number,wrist:number,fallback=false,reach=0,stable=false,tilt=0):void{
   const side=s>0?'L':'R',d=b.spec?.details;
   const pose=fallback?'relaxed':s>0?d?.rightPose:d?.leftPose,glove=(s>0?d?.rightCover:d?.leftCover)==='glove';
   const {h,skin,ivory,piece}=b;
@@ -39,8 +39,10 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
   const unit=h/1800*size;
   const roll=s*(measured?.24:relaxedSide?.96:.46);
   const axis=new THREE.Vector3(0,1,0);
-  const normalise=(v:THREE.Vector3)=>new THREE.Vector3(s*v.x,-v.y,v.z).multiplyScalar(unit).applyAxisAngle(axis,roll).add(wristPoint);
-  const local=(x:number,y:number,z:number)=>new THREE.Vector3(x-wristPoint.x,wristPoint.y-y,z-wristPoint.z).applyAxisAngle(axis,-roll).multiply(new THREE.Vector3(s,1,1)).divideScalar(unit);
+  const forward=new THREE.Vector3(0,0,1);
+  const normalise=(v:THREE.Vector3)=>new THREE.Vector3(s*v.x,-v.y,v.z).multiplyScalar(unit).applyAxisAngle(axis,roll).applyAxisAngle(forward,tilt).add(wristPoint);
+  // Screen Y is inverted here, so undo the wrist tilt with the same sign.
+  const local=(x:number,y:number,z:number)=>new THREE.Vector3(x-wristPoint.x,wristPoint.y-y,z-wristPoint.z).applyAxisAngle(forward,tilt).applyAxisAngle(axis,-roll).multiply(new THREE.Vector3(s,1,1)).divideScalar(unit);
   const palmId='hand_'+side;
   b.positionJoint(palmId,wristPoint);
   const spread=pose==='spread'?1.65:1, curl=pose==='curled'?1.48:1;
@@ -108,9 +110,9 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
   try{g=skinSurface(field,measured||pose==='spread'||pose==='curled'?1.91:1.91*.955);}
   catch(error){
     if(fallback)throw error;
-    if(measured&&!stable)return buildHand(b,a,scans,s,wx,wrist,false,reach,true);
+    if(measured&&!stable)return buildHand(b,a,scans,s,wx,wrist,false,reach,true,tilt);
     a.warnings.push('Lưới tay tự giao. Đã thay bằng dáng tay thả lỏng.');
-    return buildHand(b,a,{},s,wx,wrist,true,reach);
+    return buildHand(b,a,{},s,wx,wrist,true,reach,false,tilt);
   }
   for(const {joints,ids} of digits)ids.forEach((id,j)=>b.joint(id,normalise(joints[j]).toArray(),j?ids[j-1]:palmId));
   for(const {ids,joints,r,name} of digits){

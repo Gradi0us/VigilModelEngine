@@ -1,3 +1,4 @@
+import {fullFigure} from './fitted/openArms';
 import {cutout,type Cutout} from './cutout';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { Mesh, Bone } from 'three';
@@ -85,7 +86,7 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
       }
     }
     progress(0.35, 'V6.5 · Tách lớp & dựng hình mặt sau');
-    const fitted=analysis.bounds.h>120 && analysis.bounds.w/analysis.bounds.h<.66;
+    const fitted=fullFigure(analysis);
     if(fitted)progress(.38,'Quét ngón tay và các lớp trang phục');
     const hands=fitted?await scanHands(data.file,data.scanUrl,analysis).catch(()=>{
       analysis.warnings.push('Không quét được bàn tay. Dùng dáng ngón tay ước lượng.');
@@ -114,7 +115,8 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
         if((n>100&&match/n>.36)||data.back?.name==='gemma_back_180.png')backRef=undefined;
       }
     }
-    if(data.back&&!backRef)analysis.warnings.push('Bỏ ảnh lưng không hợp lệ hoặc giống ảnh trước lật. Dựng theo UV.');
+    if(data.back&&!fitted)analysis.warnings.push('Không nhận diện được dáng toàn thân để ghép ảnh lưng.');
+    else if(data.back&&!backRef)analysis.warnings.push('Bỏ ảnh lưng không hợp lệ hoặc giống ảnh trước lật. Dựng theo UV.');
     const side=fitted&&data.left&&data.left.name!=='v65_side_90.png'?await view(data.left,data.leftMatte).catch(()=>undefined):undefined;
     if(data.left&&!side)analysis.warnings.push('Không dùng được ảnh trái. Kiểm tra lại viền nhân vật.');
     if(side){

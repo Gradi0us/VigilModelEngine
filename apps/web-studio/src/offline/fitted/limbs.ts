@@ -1,3 +1,4 @@
+import {openSleeve} from './openArms';
 import {Vector3} from 'three';
 import {boundary,sampleRing} from './boundary';
 import {armProfile} from './anatomy';
@@ -161,53 +162,58 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
       buildHand(b,a,scans,s,measured.x,measured.wrist,false,measured.reach);
       continue;
     }
-    const hem=cue?.shortHem;
-    const shortArm=trusted===(s>0?'left_long':'right_long')&&hanging(-s);
-    if(shortArm&&hem!==undefined&&hem>=.24&&hem<=.365){
-      const at=(t:number,r:number)=>f.silhouette(t,s,mix(ax,wx,smooth((t-.18)/.275))+s*r,.025)-s*r;
-      const edge=at(hem,.023);
-      tube('sleeve_'+suffix,[[.176,.009,.012,ax],[.21,.024,.031,at(.21,.024)],
-        [hem-.014,.025,.031,edge],[hem,.026,.029,edge],[hem,.023,.026,edge]],
-        ivory,weight,detail).userData.inferredHem=hem;
-      tube('body_forearm_'+suffix,[[hem-.014,.019,.021,edge],[hem,.019,.02,edge],
-        [mix(hem,wrist,.38),.019,.021,at(mix(hem,wrist,.38),.019),.004],
-        [mix(hem,wrist,.72),.014,.016,at(mix(hem,wrist,.72),.014),.012],
-        [wrist,.012,.013,wx,.018]],b.skin,weight,detail);
-    }else if(loose||asymmetric)looseSleeve(b,s,suffix,wx,wrist,weight,asymmetric?.68:undefined);
-    else {
-    const gatherHint=s>0?b.spec?.details.rightGather:b.spec?.details.leftGather;
-    const strength=gatherHint==='dense'?1.18:gatherHint==='smooth'?.5:1;
-    const gathers=Array.from({length:29},(_,i)=>{
-      const v=i/28, y=mix(.174,cuffTop+.001,v)+.003*(1-smooth(v/.16));
-      const cap=smooth(v/.14),puff=smooth((v-.55)/.37),gather=smooth((v-.91)/.09);
-      const radius=fitted ? .007+.02*cap-.005*gather : .004+.021*cap+.003*puff-.012*gather;
-      const nominal=mix(ax,elbowX,smooth(v*1.02))-s*.009*(1-cap);
-      const edge=f.silhouette(y,s,nominal+s*radius,.014);
-      const center=mix(nominal,edge-s*radius,.87*cap*(1-gather));
-      return {center,radius,y,cap,gather};
-    });
-    sheet('sleeve_'+suffix,detail+8,28,(u,v)=>{
-      const a=tau*(u-.5);
-      const {center,radius,y,cap,gather}=gathers[Math.round(v*28)];
-      const t=Math.max(0,1-Math.abs(v-.82)*3.5);
-      const folds=.004*Math.sin(42*v+2.4*Math.sin(2*a)+s)+.002*Math.sin(62*v-3*a);
-      const dr=(fitted ? .36 : 1)*(.0025*Math.sin(8*a+5*v)+.0018*Math.sin(11*a-2*v)+strength*t*folds)*(.2+.8*cap);
-      const r=radius+dr*(1-.6*Math.abs(Math.sin(a)));
-      const x=center;
-      return [x+r*Math.sin(a),y+.008*Math.sin(a*3+v*8)*t+.005*Math.cos(a)*cap,
-        .003+.009*v+(r+.012*cap*(1-gather))*Math.cos(a)];
-    },ivory,weight);
-    const bracer=rigid(fore);
-    tube('bracer_'+suffix,[[cuffTop-.008,.018,.021,elbowX,.012],[cuffTop+.008,.018,.021,elbowX,.012],
-      [cuffTop+.042,.014,.016,mix(elbowX,wx,.54),.015],[wrist-.006,.013,.014,wx,.018],
-      [wrist,.015,.016,wx,.019]],ivory,bracer,24);
-    if(!fitted)sheet('wrist_wrap_'+suffix,84,4,(u,v)=>{
-      const a=tau*7*u, r=.0179-.0047*u+.00085*Math.sin(Math.PI*v);
-      return [mix(elbowX,wx,u)+r*Math.sin(a),cuffTop+.066*u+.012*v,.012+.006*u+(r+.002)*Math.cos(a)];
-    },lining,bracer);
+    const spread=openSleeve(b,a,s);
+    if(spread){
+      buildHand(b,a,scans,s,spread.wx,spread.wrist,false,0,false,s*.81);
+    }else{
+      const hem=cue?.shortHem;
+      const shortArm=trusted===(s>0?'left_long':'right_long')&&hanging(-s);
+      if(shortArm&&hem!==undefined&&hem>=.24&&hem<=.365){
+        const at=(t:number,r:number)=>f.silhouette(t,s,mix(ax,wx,smooth((t-.18)/.275))+s*r,.025)-s*r;
+        const edge=at(hem,.023);
+        tube('sleeve_'+suffix,[[.176,.009,.012,ax],[.21,.024,.031,at(.21,.024)],
+          [hem-.014,.025,.031,edge],[hem,.026,.029,edge],[hem,.023,.026,edge]],
+          ivory,weight,detail).userData.inferredHem=hem;
+        tube('body_forearm_'+suffix,[[hem-.014,.019,.021,edge],[hem,.019,.02,edge],
+          [mix(hem,wrist,.38),.019,.021,at(mix(hem,wrist,.38),.019),.004],
+          [mix(hem,wrist,.72),.014,.016,at(mix(hem,wrist,.72),.014),.012],
+          [wrist,.012,.013,wx,.018]],b.skin,weight,detail);
+      }else if(loose||asymmetric)looseSleeve(b,s,suffix,wx,wrist,weight,asymmetric?.68:undefined);
+      else {
+      const gatherHint=s>0?b.spec?.details.rightGather:b.spec?.details.leftGather;
+      const strength=gatherHint==='dense'?1.18:gatherHint==='smooth'?.5:1;
+      const gathers=Array.from({length:29},(_,i)=>{
+        const v=i/28, y=mix(.174,cuffTop+.001,v)+.003*(1-smooth(v/.16));
+        const cap=smooth(v/.14),puff=smooth((v-.55)/.37),gather=smooth((v-.91)/.09);
+        const radius=fitted ? .007+.02*cap-.005*gather : .004+.021*cap+.003*puff-.012*gather;
+        const nominal=mix(ax,elbowX,smooth(v*1.02))-s*.009*(1-cap);
+        const edge=f.silhouette(y,s,nominal+s*radius,.014);
+        const center=mix(nominal,edge-s*radius,.87*cap*(1-gather));
+        return {center,radius,y,cap,gather};
+      });
+      sheet('sleeve_'+suffix,detail+8,28,(u,v)=>{
+        const a=tau*(u-.5);
+        const {center,radius,y,cap,gather}=gathers[Math.round(v*28)];
+        const t=Math.max(0,1-Math.abs(v-.82)*3.5);
+        const folds=.004*Math.sin(42*v+2.4*Math.sin(2*a)+s)+.002*Math.sin(62*v-3*a);
+        const dr=(fitted ? .36 : 1)*(.0025*Math.sin(8*a+5*v)+.0018*Math.sin(11*a-2*v)+strength*t*folds)*(.2+.8*cap);
+        const r=radius+dr*(1-.6*Math.abs(Math.sin(a)));
+        const x=center;
+        return [x+r*Math.sin(a),y+.008*Math.sin(a*3+v*8)*t+.005*Math.cos(a)*cap,
+          .003+.009*v+(r+.012*cap*(1-gather))*Math.cos(a)];
+      },ivory,weight);
+      const bracer=rigid(fore);
+      tube('bracer_'+suffix,[[cuffTop-.008,.018,.021,elbowX,.012],[cuffTop+.008,.018,.021,elbowX,.012],
+        [cuffTop+.042,.014,.016,mix(elbowX,wx,.54),.015],[wrist-.006,.013,.014,wx,.018],
+        [wrist,.015,.016,wx,.019]],ivory,bracer,24);
+      if(!fitted)sheet('wrist_wrap_'+suffix,84,4,(u,v)=>{
+        const a=tau*7*u, r=.0179-.0047*u+.00085*Math.sin(Math.PI*v);
+        return [mix(elbowX,wx,u)+r*Math.sin(a),cuffTop+.066*u+.012*v,.012+.006*u+(r+.002)*Math.cos(a)];
+      },lining,bracer);
+      }
+      if(loose)tube('inner_cuff_'+suffix,[[wrist-.035,.017,.018,wx,.015],[wrist+.006,.014,.014,wx,.022]],ivory,rigid(fore));
+      buildHand(b,a,scans,s,wx,wrist);
     }
-    if(loose)tube('inner_cuff_'+suffix,[[wrist-.035,.017,.018,wx,.015],[wrist+.006,.014,.014,wx,.022]],ivory,rigid(fore));
-    buildHand(b,a,scans,s,wx,wrist);
     if(f.style.trousers)continue;
     const fx=(f.feet-.018)*s;
     tube('body_leg_'+suffix,[[.47,.029,.036,f.shift(.47)+s*.032],[.69,.028,.029,f.shift(.69)+s*.049],

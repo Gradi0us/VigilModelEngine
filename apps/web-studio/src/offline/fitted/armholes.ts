@@ -9,7 +9,7 @@ export function fitArmholes(group:T.Group){
   const smooth=T.MathUtils.smoothstep;
   for(const sign of [-1,1]){
     const side=sign>0?'L':'R',sleeve=meshes.find(m=>m.name==='sleeve_'+side);
-    if(!sleeve)continue;
+    if(!sleeve||sleeve.userData.openSleeve)continue;
     const row=(y:number)=>T.MathUtils.clamp(Math.round(y*100),0,199);
     const edge=new Float32Array(200),inner=new Float32Array(200).fill(1),outer=new Float32Array(200);
     for(const m of [...body,sleeve]){

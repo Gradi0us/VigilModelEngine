@@ -31,7 +31,11 @@ export function skinWeights(g:THREE.BufferGeometry){
   for(let i=0;i<n;i++){
     const ranked=bones.map((id,k)=>({id,w:a[i*stride+k]})).sort((l,r)=>r.w-l.w).slice(0,4);
     const sum=ranked.reduce((s,v)=>s+v.w,0);
-    for(let k=0;k<4;k++){ids.array[i*4+k]=ranked[k].id;wt.array[i*4+k]=ranked[k].w/sum;}
+    if(!(sum>0))continue;
+    for(let k=0;k<4;k++){
+      ids.array[i*4+k]=ranked[k]?.id??0;
+      wt.array[i*4+k]=(ranked[k]?.w??0)/sum;
+    }
   }
 }
 

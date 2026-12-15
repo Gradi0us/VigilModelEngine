@@ -58,6 +58,31 @@ function background(p,w,h){
   }
   return {bg,studio:noise/(6*n*h)<4.8&&difference/(3*h)<24};
 }
+// A segmentation prior can bridge the background between sleeve and belt.
+// Only clear pixels connected to a nearly constant backdrop. Preserve
+// enclosed highlights and leave transparent inputs and user edits alone.
+function clearBackdrop(alpha,p,w,h,bg){
+  const rgb=bg.subarray(0,3);
+  let same=0;
+  for(let i=0;i<bg.length;i++)if(Math.abs(bg[i]-rgb[i%3])<2)same++;
+  if(same<bg.length*.98)return;
+  const q=new Int32Array(alpha.length),seen=new Uint8Array(alpha.length);
+  let start=0,end=0;
+  function visit(i){
+    if(seen[i])return;
+    seen[i]=1;
+    for(let c=0;c<3;c++)if(Math.abs(p[4*i+c]-rgb[c])>7)return;
+    alpha[i]=0;q[end++]=i;
+  }
+  for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1);}
+  while(start<end){
+    const i=q[start++],x=i%w;
+    if(x)visit(i-1);
+    if(x<w-1)visit(i+1);
+    if(i>=w)visit(i-w);
+    if(i<alpha.length-w)visit(i+w);
+  }
+}
 function anchor(alpha,w,h,prior,studio){
   const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);
   let largest=0,selected;
@@ -174,6 +199,7 @@ self.onmessage=async({data:{file,matte}})=>{
       if(people<w*h*.008)throw Error('Không xác định được người trên nền phức tạp.');
       anchor(alpha,w,h,prior,studio);
       refine(alpha,p,w,h,studio);
+      if(studio)clearBackdrop(alpha,p,w,h,bg);
       for(let k=0;k<alpha.length;k++){
         const a=alpha[k];
         if(studio&&a>.12&&a<.98){
