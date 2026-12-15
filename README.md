@@ -1,5 +1,9 @@
 # Vigil Model Engine
 
+### V6.5.14 · Bản vá tách nền đa góc
+
+Bật **Tách nền người** trong Studio offline rồi thêm ảnh thật vào ô **Sau** hoặc **Trái**. Ảnh gốc vẫn nằm trong ô tải lên. Cuộn xuống dưới các ô để kiểm tra nền ô vuông, sửa viền hoặc tải PNG riêng cho từng góc. Đợi tách HD hoặc áp dụng viền trước khi dựng. Ảnh sau dùng để chiếu màu lên lưng, ảnh trái dùng để ước lượng độ dày. Nếu ảnh sau không hợp lệ hoặc trùng ảnh trước lật, xem cảnh báo trong nhật ký.
+
 ## V6.5.14 · Tóc ba lớp và tiếp đất khi chạy
 
 [Checklist, số đo và giới hạn](docs/REPORT-v6-vigil-6514.md) · 51 lọn tóc dài, 6 kênh biểu cảm và mô phỏng bổ sung khi phát trong Studio.

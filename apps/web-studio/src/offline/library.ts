@@ -96,7 +96,12 @@ export function generateOffline(file: File, config: GenerationConfig, face?:File
     }
     const scanUrl=new URL('./face/scan.js',document.baseURI).href;
     const isolated=config.personMatte===false?undefined:await cutout(file,scanUrl,spec?.matte);
-    worker.postMessage({ file, config, face, back, left, spec, scanUrl, isolated, liveReview:gemma===true,requestedGemma:!!gemma });
+    // Resolve on the UI side to reuse the exact HD or hand-edited preview.
+    const viewMatte=async(view?:File|null)=>view&&config.personMatte!==false
+      ? cutout(view,scanUrl).catch(()=>undefined) : undefined;
+    const backMatte=await viewMatte(back);
+    const leftMatte=await viewMatte(left);
+    worker.postMessage({ file, config, face, back, left, backMatte, leftMatte, spec, scanUrl, isolated, liveReview:gemma===true,requestedGemma:!!gemma });
   };
   void start().catch(e=>fail(String(e)));
   return { jobId };

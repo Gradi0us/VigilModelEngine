@@ -16,7 +16,7 @@ import {fitFromReference} from './fitted';
 import type {BackReference} from './fitted/project';
 import { buildCharacter } from './geometry';
 
-async function decodeBackRef(file: File): Promise<BackReference | undefined> {
+async function decodeBackRef(file: Blob,isolated=false): Promise<BackReference | undefined> {
   const bmp = await createImageBitmap(file);
   try {
     const scale = Math.min(1, 1024 / Math.max(1, bmp.width, bmp.height));
@@ -27,16 +27,17 @@ async function decodeBackRef(file: File): Promise<BackReference | undefined> {
     ctx.drawImage(bmp, 0, 0, w, h);
     const image = ctx.getImageData(0, 0, w, h);
     const d = image.data;
-    // Estimate uniform studio border colour (median corner 3x3 average)
+    // Use border colour only on opaque, unsegmented originals.
     const br = (d[0] + d[(w - 1) * 4] + d[(h - 1) * w * 4]) / 3;
     const bg = (d[1] + d[(w - 1) * 4 + 1] + d[(h - 1) * w * 4 + 1]) / 3;
     const bb = (d[2] + d[(w - 1) * 4 + 2] + d[(h - 1) * w * 4 + 2]) / 3;
+    const alpha=isolated||d.some((v,i)=>i%4===3&&v<100);
     const mask = new Uint8Array(w * h);
     let minX = w, minY = h, maxX = 0, maxY = 0, sumX = 0, cnt = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, o = i * 4;
       const dist = Math.abs(d[o] - br) + Math.abs(d[o + 1] - bg) + Math.abs(d[o + 2] - bb);
-      if (d[o + 3] > 128 && dist > 26) {
+      if (d[o + 3] > 128 && (alpha || dist > 26)) {
         mask[i] = 1;
         if (x < minX) minX = x; if (x > maxX) maxX = x;
         if (y < minY) minY = y; if (y > maxY) maxY = y;
@@ -50,7 +51,7 @@ async function decodeBackRef(file: File): Promise<BackReference | undefined> {
   }
 }
 
-self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationConfig; scanUrl:string; isolated?:Cutout; face?:File|null; back?:File|null; left?:File|null; liveReview?:boolean;requestedGemma?:boolean;spec?:DetailSpec }>) => {
+self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationConfig; scanUrl:string; isolated?:Cutout; backMatte?:Cutout; leftMatte?:Cutout; face?:File|null; back?:File|null; left?:File|null; liveReview?:boolean;requestedGemma?:boolean;spec?:DetailSpec }>) => {
   try {
     const progress = (value: number, stage: string) => self.postMessage({ value, stage });
     progress(0.08, 'V6.5 · Phân tích ảnh');
@@ -91,9 +92,14 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
       return {};
     }):{};
     progress(.46,'Đối chiếu mặt trước, lưng và góc nghiêng');
-    let backRef=fitted&&data.back?await decodeBackRef(data.back).catch(()=>undefined):undefined;
+    const view=async(file:File,preview?:Cutout)=>{
+      if(data.config.personMatte===false)return decodeBackRef(file);
+      const matte=preview??await cutout(file,data.scanUrl);
+      return decodeBackRef(matte.blob,true);
+    };
+    let backRef=fitted&&data.back?await view(data.back,data.backMatte).catch(()=>undefined):undefined;
     if(backRef){
-      const front=await decodeBackRef(data.file).catch(()=>undefined);
+      const front=await decodeBackRef(source,!!isolated).catch(()=>undefined);
       if(front){
         let match=0,n=0;
         const w=front.image.width,h=front.image.height;
@@ -109,7 +115,8 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
       }
     }
     if(data.back&&!backRef)analysis.warnings.push('Bỏ ảnh lưng không hợp lệ hoặc giống ảnh trước lật. Dựng theo UV.');
-    const side=fitted&&data.left&&data.left.name!=='v65_side_90.png'?await decodeBackRef(data.left).catch(()=>undefined):undefined;
+    const side=fitted&&data.left&&data.left.name!=='v65_side_90.png'?await view(data.left,data.leftMatte).catch(()=>undefined):undefined;
+    if(data.left&&!side)analysis.warnings.push('Không dùng được ảnh trái. Kiểm tra lại viền nhân vật.');
     if(side){
       const {bounds,mask,image}=side;
       const widths:number[]=[];

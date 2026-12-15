@@ -207,6 +207,8 @@ export function LeftAssetPanel() {
             <Dropzone slot="left" label={t('Trái', 'Left')} />
             <Dropzone slot="face" label={t('Mặt', 'Face')} />
           </div>
+          <PersonCutout slot="back" />
+          <PersonCutout slot="left" />
         </section>
 
         <section>
