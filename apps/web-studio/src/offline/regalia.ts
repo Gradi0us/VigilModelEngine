@@ -5,6 +5,7 @@ import {blend, rigid, type characterRig} from './geometry/rig';
 import type {DetailTexture} from './restore';
 export interface DetailSpec {
   clothField?:{box:number[];width:number;height:number;data:string;relief?:string;stance?:number};
+  regionAtlas?:{width:number;height:number;regions:Record<string,{material:string;depth:number|null;confidence:number;source:string;box:number[]|null;maskPng?:string|null}>};
   vigilModel?:{models:string[];cached:boolean;applied:boolean;skip?:string};
   portrait?:DetailTexture;
   matte?:import('./cutout').PersonMatte;

@@ -3,7 +3,7 @@ import {boundary,sampleRing} from './boundary';
 import type {CharacterAnalysis} from '../analysis';
 import {type Builder,tau,type Section} from './builder';
 import {type Influence,rigid} from '../geometry/rig';
-import {mix,clamp,smooth} from './measure';
+import {mix,clamp,smooth,median} from './measure';
 
 export function separates(b:Builder,image:CharacterAnalysis){
   const {f,detail,ivory,lining,chest,hips,tube,sheet}=b;
@@ -18,10 +18,9 @@ export function separates(b:Builder,image:CharacterAnalysis){
   tube('jacket_stand_collar',[[neck,.033,.035,f.headOffset],[mix(neck,collarBase,.45),.037,.038,f.headOffset],
     [collarBase,.05,.048,f.offset]],ivory,chest,detail);
   const torso0=Math.min(neck+.015,collarBase-.008);
-  tube('jacket_torso',[[torso0,.03,.035,f.headOffset],[mix(torso0,.196,.48),r*.78,.046,f.offset],
+  const torso:Section[]=[[torso0,.03,.035,f.headOffset],[mix(torso0,.196,.48),r*.78,.046,f.offset],
     [.196,r*1.10,.055,f.offset],[.242,radiusAt(.242,r),.064,f.offset],[.297,radiusAt(.297,r*.90),.062,f.offset],
-    [y-.012,w+.006,.056,f.shift(y)],[y+.018,w+.007,.054,f.shift(y)]],ivory,chest,detail*2,true,
-    (a,v)=>.0019*Math.sin(13*a+6*v)*v);
+    [y-.012,w+.006,.056,f.shift(y)],[y+.018,w+.007,.054,f.shift(y)]];
   // A continuous shirt does not need a synthetic belt at the fallback waist.
   // Inspect both flanks at the waist. A centre-only buckle under an
   // open jacket must not become a full belt outside the back panel.
@@ -30,6 +29,57 @@ export function separates(b:Builder,image:CharacterAnalysis){
     const i=Math.round(bounds.y+bounds.h*t)*src.width+Math.round(f.axis+bounds.h*(f.shift(t)+x));
     return mask[i]?[0,1,2].map(k=>src.data[4*i+k]):undefined;
   };
+  // Require persistent bilateral colour transitions rather than classifying
+  // a buckle, a single print or a shadow as a shirt underneath an open coat.
+  const openings:number[]=[];
+  for(let j=0;j<13;j++){
+    const t=mix(.226,y-.036,j/12),c=sample(t,0);
+    if(!c)continue;
+    const edges=[-1,1].map(s=>{
+      for(let i=3;i<12;i++){
+        const x=i*.005,p=sample(t,x*s),q=sample(t,(x+.008)*s);
+        if(p&&q&&[p,q].every(v=>Math.hypot(...v.map((a,k)=>a-c[k]))>65))return x;
+      }
+      return 0;
+    });
+    if(edges.every(Boolean)&&Math.abs(edges[0]-edges[1])<.023)openings.push((edges[0]+edges[1])*.5);
+  }
+  const fold=(a:number,v:number)=>.0019*Math.sin(13*a+6*v)*v;
+  if(openings.length<8)tube('jacket_torso',torso,ivory,chest,detail*2,true,fold);
+  else {
+    // Keep the posterior UV coordinates unchanged. Remove the front strip
+    // from the indexed shell and close its cut edges against the lining.
+    const n=2*detail,k=torso.length-1;
+    const gap=clamp(Math.round(n*Math.asin(clamp(median(openings)/r,.18,.57))/tau),2,detail-2);
+    const left=detail-gap,right=detail+gap;
+    const coat=sheet('jacket_torso',n,k,(u,v)=>{
+      const [t,rx,rz,x=0]=torso[Math.round(v*k)];
+      const a=(u-.5)*tau,dr=fold(a,v);
+      const lift=.003*Math.exp(-((Math.abs(u*n-detail)-gap)**2)/2);
+      return [x+(rx+dr)*Math.sin(a),t,(rz+dr)*Math.cos(a)+lift];
+    },ivory,chest,.0014);
+    const g=coat.geometry,count=(n+1)*(k+1),src=Array.from(g.index!.array),faces:number[]=[];
+    for(let i=0;i<src.length;i+=3){
+      const a=src[i],b=src[i+1],c=src[i+2];
+      const col=Math.min(a%(n+1),b%(n+1),c%(n+1));
+      if(col<left||col>=right)faces.push(a,b,c);
+    }
+    g.userData.exterior=2*(n-2*gap)*k;
+    for(let j=0;j<k;j++)for(const i of [left,right]){
+      const a=j*(n+1)+i,b=a+n+1;
+      const [p,q]=i===left?[a,b]:[b,a];
+      faces.push(q,p,p+count,q,p+count,q+count);
+    }
+    g.setIndex(faces);
+    g.computeVertexNormals();
+    const shirt=sheet('robe_inner_shirt',detail,k,(u,v)=>{
+      const [t,rx,rz,x=0]=torso[Math.round(v*k)];
+      const a=(u-.5)*2*(gap+3)*tau/n;
+      return [x+rx*Math.sin(a),t,(rz-.004)*Math.cos(a)];
+    },lining,chest,.001);
+    shirt.userData.openingSupport=openings.length/13;
+    coat.userData.opening=[left,right];
+  }
   const band=(x:number)=>{
     const top=sample(y-.038,x),mid=sample(y,x),bottom=sample(y+.038,x);
     if(!top||!mid||!bottom)return 0;

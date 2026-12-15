@@ -99,6 +99,13 @@ export function allocate(b:Builder){
   if(!(request>=300000))return;
   const budget=Math.min(500000,Math.floor(request));
   const weights={head:14,hair:12,hands:14,body:9,inner:7,coat:15,arms:8,lower:10,feet:4,other:5,seams:2};
+  // Reallocate triangles to supported garment and joint detail.
+  const articulated=b.group.children.some(m=>m.userData.handFit?.source==='landmarks'||
+    m.userData.handFit?.pose==='curled');
+  if(articulated){weights.hands+=3;weights.hair-=2;weights.other--;}
+  if(b.group.getObjectByName('robe_inner_shirt')){
+    weights.coat+=2;weights.other--;weights.body--;
+  }
   const parts=b.group.children.filter((m):m is THREE.Mesh=>m instanceof THREE.Mesh);
   const count=(m:THREE.Mesh)=>m.geometry.index!.count/3;
   const groups=Object.entries(weights).map(([name,weight])=>{

@@ -8,6 +8,7 @@ import { applyDetailTexture } from './restore';
 import { scanPortrait, portraitMesh } from './face';
 import type { DetailSpec } from './regalia';
 import {scanHands} from './fitted/hands';
+import {fillSeam} from './fitted/rearFill';
 import {review} from './fitted/review';
 import {fitFromReference} from './fitted';
 import type {BackReference} from './fitted/project';
@@ -129,6 +130,10 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
     const group = fitted ? fitFromReference(analysis,data.config,portrait,data.spec,hands,backRef) :
       buildCharacter(analysis, data.config, portrait, data.spec);
     if (!fitted && !portrait && data.config.preserveFaceLikeness) applyReferenceTexture(group, analysis);
+    if(fitted&&data.spec?.vigilModel&&!backRef&&data.config.detailRecovery!==false){
+      try{await fillSeam(group);}
+      catch{analysis.warnings.push('LaMa không khả dụng. Giữ kết quả UV cục bộ.');}
+    }
     if(fitted&&data.liveReview&&data.spec&&(data.config.gemmaReviewPasses??2)>0){
       progress(.66,'Gemma kiểm tra mặt trước, ngang và sau');
       try{await review(group,analysis,data.config.gemmaReviewPasses??2);}
@@ -137,7 +142,10 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
     if(data.spec?.vigilModel && !group.children.some(n=>n.userData.weave?.depthTexels))
       analysis.warnings.push('Chưa đủ dữ liệu chiều sâu trên vải. Giữ vật liệu gốc.');
     if(!fitted) addTextiles(group, analysis, data.spec);
-    group.userData.vigil = { matte:isolated?.method, gemma:data.spec ? {...data.spec,clothField:undefined,portrait:undefined,matte:undefined} : undefined, face:portrait?.info, profile: analysis.profileFit, proportions: analysis.proportions, sourceBounds: analysis.bounds, warnings: analysis.warnings };
+    group.userData.vigil = { matte:isolated?.method, gemma:data.spec ? {...data.spec,regionAtlas:data.spec.regionAtlas?{
+      width:data.spec.regionAtlas.width,height:data.spec.regionAtlas.height,
+      regions:Object.fromEntries(Object.entries(data.spec.regionAtlas.regions??{}).map(([name,{material,depth,confidence,source,box}])=>[name,{material,depth,confidence,source,box}]))
+    }:undefined,clothField:undefined,portrait:undefined,matte:undefined} : undefined, face:portrait?.info, profile: analysis.profileFit, proportions: analysis.proportions, sourceBounds: analysis.bounds, warnings: analysis.warnings };
     group.updateMatrixWorld(true);
     let triangles = 0, vertices = 0, boneCount = 0, morphCount = 0;
     const partEvidence: Array<{ name: string; completion?: unknown; depthTexels?: number }> = [];

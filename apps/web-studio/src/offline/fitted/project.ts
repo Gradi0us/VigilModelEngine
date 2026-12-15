@@ -1,3 +1,4 @@
+import {floralPrint} from './motif';
 import {recoverDye} from './dye';
 import * as THREE from 'three';
 import type {CharacterAnalysis} from '../analysis';
@@ -133,6 +134,8 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
     const boot=/^(boot_|sole_)/.test(obj.name);
     const cloth=/^(trouser_|robe_|jacket_|outer_|collar_|sleeve_|shoulder_)/.test(obj.name);
     const depth=cloth&&sample&&!/^(trouser_|sleeve_)/.test(obj.name)?new Int8Array(width*height):undefined;
+    const print=recover&&!backRef&&obj.name==='jacket_torso'?floralPrint(a,f,hints):undefined;
+    const rearT=print?new Float32Array(width*height):undefined;
     let covered=0;
     for(let i=0;i<idx.count;i+=g.userData.exterior?6:3){
       if(g.userData.exterior&&i>=6*g.userData.exterior)break;
@@ -141,6 +144,7 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       raster(width,height,uv.getX(l)*width-.5,uv.getY(l)*height-.5,
         uv.getX(m)*width-.5,uv.getY(m)*height-.5,uv.getX(r)*width-.5,uv.getY(r)*height-.5,(u,v,A,B,C)=>{
         const x=A*sx[l]+B*sx[m]+C*sx[r], y=A*sy[l]+B*sy[m]+C*sy[r];
+        if(rearT&&A*zl+B*zm+C*zr<0)rearT[v*width+u]=(y+.5-bounds.y)/bounds.h;
         if(x<0||y<0||x>=w-1||y>=h-1)return;
         const j=Math.round(y)*w+Math.round(x),dz=z[j]-(A*zl+B*zm+C*zr);
         if(!mask[j]||dz>.009||dz<-.029)return;
@@ -332,6 +336,10 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       for(let k=j*4;k<j*4+3;k++){
         rgba[k]=(rgba[k-4]+rgba[k+4]+rgba[k-width*4]+rgba[k+width*4]+2*rgba[k])/6;
       }
+    }
+    if(print&&rearT){
+      const transfer=print(rgba,painted,width,rearT);
+      if(transfer)obj.userData.completion={...transfer,evidence:hints?.evidence};
     }
     const map=new THREE.DataTexture(rgba,width,height);
     map.colorSpace=THREE.SRGBColorSpace;

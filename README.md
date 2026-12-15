@@ -1,5 +1,12 @@
 # Vigil Model Engine
 
+## Vigil Engine · V6.5 RC2
+
+[Kiểm chứng 6.5.1–6.5.4](docs/REPORT-v6-vigil-65-rc2.md) · 81,337/100 trên bốn nhân vật. Bản thử nghiệm desktop. Để bật vá UV cục bộ, chạy `python scripts/install_lama.py` một lần trước khi mở API. Cần Python 3.11+, NumPy và ONNX Runtime.
+
+![Vigil RC2](docs/benchmarks/v6.5-R2-scores.png)
+![Player RC2](docs/benchmarks/v6.5-R2-player.png)
+
 ## Vigil Engine · V6.5 RC1
 
 [Đánh giá sau sửa](docs/REPORT-v6-vigil-65-review.md) · [Kế hoạch](docs/PLAN-v6-vigil-65.md)

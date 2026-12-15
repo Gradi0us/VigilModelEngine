@@ -44,6 +44,15 @@ REGIONAL = {
     'toe':('round','pointed','square')
 }
 
+DIGITS = ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')
+for side in ('left', 'right'):
+    REGIONAL[side+'Ear'] = ('visible', 'covered', 'unknown')
+    for digit in DIGITS:
+        REGIONAL[side+digit] = ('extended', 'bent', 'hidden', 'unknown')
+REGIONAL['neck'] = ('skin', 'covered', 'unknown')
+for part in ('inner', 'outer', 'collar', 'buttons', 'belt', 'trousers', 'shoes', 'accessories'):
+    REGIONAL[part+'Material'] = ('cloth','satin','leather','metal','stone','plastic','hidden','unknown')
+
 # Horizontal offsets are relative to the fitted head axis, in units of body height.
 REGIONS=[
  ('outline',.1,.94,-.29,.29,'silhouette','straight tapered flared'),
@@ -178,6 +187,13 @@ def analyze(image: Path, previous=None):
                       'Inspect the hand. Are the fingers relaxed, widely spread, tightly curled, or hidden? Distinguish bare skin from gloves.'))
     extra.extend((name,y1,y2,x1,x2,[key],f'Inspect {name} in the visible crop. Describe {key}. Choose unknown when occluded or ambiguous.')
                  for name,y1,y2,x1,x2,key,_ in REGIONS)
+    material_fields = {
+        'lapels': ['outerMaterial','innerMaterial','buttonsMaterial','collarMaterial'],
+        'lower': ['trousersMaterial'], 'feet': ['shoesMaterial'],
+        'portrait': ['leftEar','rightEar','neck'],
+        'ornaments': ['accessoriesMaterial','beltMaterial'],
+        **{side+'Hand': [side+d for d in DIGITS] for side in ('left','right')}
+    }
     votes={}
     warnings=[]
     with tempfile.TemporaryDirectory() as tmp:
@@ -194,6 +210,10 @@ def analyze(image: Path, previous=None):
             votes[name]=infer(path,fields,description)
             print(name,votes[name],flush=True)
         for name,y1,y2,x1,x2,fields,prompt in extra:
+            if name in material_fields:
+                fields = fields + material_fields[name]
+                prompt += (' Also classify each listed feature separately. Left/right are screen sides.'
+                           ' Use hidden or unknown for occlusion or insufficient detail.')
             if previous and previous.get('version')==2 and previous.get('zones',{}).get(name):
                 votes[name]=previous['zones'][name]
                 continue
@@ -256,7 +276,7 @@ if __name__ == "__main__":
         REGIONAL.update({'correction':('none','deeper_back','shallower_back','fuller_hair','reduce_hair','stronger_folds','softer_folds'),
                          'hands':('plausible','check','unclear'),'faceMatch':('plausible','check','unclear')})
         result=infer(args.image,['correction','hands','faceMatch'],
-            'Left is the source photo. Next are clay front, side and rear views of the reconstructed character. '
+            'Top left is the source photo. Read the eight clay renders in row-major order at 0,45,90,135,180,225,270,315 degrees. Check side thickness, rear hair and cloth folds. '
             'Choose a single corrective edit only if clearly justified by these images. Prefer none for uncertain details. '
             'Are the hands plausible and the face proportions similar? Use unclear for tiny features.')
         session.close()

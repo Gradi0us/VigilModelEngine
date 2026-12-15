@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 
-def garment(image, used):
+def garment(image, used, profile=None):
     import universal_extract as cv
     h, w = image.shape[:2]
     weights = Path(os.getenv("VIGIL_WEIGHTS_DIR", cv.WEIGHTS_DIR))
@@ -60,6 +60,13 @@ def garment(image, used):
             depth, _ = cv.estimate_dual_depth(image, Path(temp), offline=True, used=used)
     if not np.isfinite(depth).all():
         raise ValueError("invalid depth")
+    if profile is not None:
+        try:
+            from region_atlas import atlas
+            profile["regionAtlas"] = atlas(image, mask, pose, depth, profile.get("details", {}))
+        except Exception as exc:
+            profile["vigilModel"]["atlasSkip"] = type(exc).__name__
+            print("Region scan unavailable:", exc, flush=True)
     # Band-pass the relative depth. Reject large steps at occlusions.
     roi = np.s_[y:y+height, x:x+width]
     d = depth[roi]
@@ -122,13 +129,14 @@ def build(image, cached=None):
         result = analyze(image)
     used = []
     info = result["vigilModel"] = dict(models=used, cached=bool(cached), applied=False)
+    result.pop("regionAtlas", None)
     result.pop("clothField", None)
     try:
         frame = cv2.imdecode(np.frombuffer(image.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
         if max(frame.shape[:2]) > 1536:
             scale = 1536/max(frame.shape[:2])
             frame = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-        result["clothField"] = garment(frame, used)
+        result["clothField"] = garment(frame, used, result)
         info["applied"] = True
     except Exception as exc:
         info["skip"] = type(exc).__name__

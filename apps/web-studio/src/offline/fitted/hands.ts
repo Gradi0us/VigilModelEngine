@@ -149,8 +149,14 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
             if(delta.lengthSq()>=nearest)continue;
             nearest=delta.lengthSq();offset=delta;
             const fold=Math.exp(-((u-.86)**2)/.004);
-            amount=(seg.j===2?.084:-.057)*Math.sin(Math.PI*u)**2
-              -(delta.z<0&&seg.j<2?.075:0)*fold;
+            // Dorsal knuckles and volar pads follow each flexed segment.
+            const dorsal=new THREE.Vector3(0,-seg.v.z,seg.v.y).normalize();
+            const facing=delta.dot(dorsal)/Math.max(.001,delta.length());
+            const knuckle=seg.j<2?Math.exp(-((1-u)**2)/.048):0;
+            const pad=seg.j===2?Math.sin(Math.PI*u)**2:0;
+            amount=.074*knuckle*Math.max(0,facing)+.064*pad*Math.max(0,-facing)
+              +(seg.j===2?.084:-.057)*Math.sin(Math.PI*u)**2
+              -(seg.j<2?.086*Math.max(0,-facing):0)*fold;
           }
           v.addScaledVector(offset,amount*smooth((v.y-74)/12));
         }

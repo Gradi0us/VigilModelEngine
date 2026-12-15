@@ -5,19 +5,20 @@ import {raster} from './project';
 
 const width=256,height=512;
 function plate(group:THREE.Group,a:CharacterAnalysis){
-  const canvas=new OffscreenCanvas(width*4,height);
+  const canvas=new OffscreenCanvas(width*3,height*3);
   const ctx=canvas.getContext('2d')!;
   const src=new OffscreenCanvas(a.image.width,a.image.height);
   src.getContext('2d')!.putImageData(a.image,0,0);
   const fit=group.userData.fit.measurements;
   const side=a.bounds.h/2;
-  ctx.fillStyle='#343538';ctx.fillRect(0,0,canvas.width,height);
+  ctx.fillStyle='#343538';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.drawImage(src,fit.axis-side/2,a.bounds.y,side,a.bounds.h,0,0,width,height);
   let overlap=0,union=0;
-  for(let view=0;view<3;view++){
-    const img=ctx.getImageData((view+1)*width,0,width,height);
+  for(let view=0;view<8;view++){
+    const ox=((view+1)%3)*width,oy=Math.floor((view+1)/3)*height;
+    const img=ctx.getImageData(ox,oy,width,height);
     const z=new Float32Array(width*height).fill(-2);
-    const angle=view*Math.PI/2,cos=Math.cos(angle),sin=Math.sin(angle);
+    const angle=view*Math.PI/4,cos=Math.cos(angle),sin=Math.sin(angle);
     for(const m of group.children){
       if(!(m instanceof THREE.Mesh))continue;
       const g=m.geometry,p=g.attributes.position,idx=g.index;
@@ -48,7 +49,7 @@ function plate(group:THREE.Group,a:CharacterAnalysis){
       const c=170+Math.max(-78,Math.min(62,6500*(dx+dy)));
       img.data.set([c+9,c,c-7,255],4*i);
     }
-    ctx.putImageData(img,width*(view+1),0);
+    ctx.putImageData(img,ox,oy);
   }
   return {canvas,iou:overlap/Math.max(union,1)};
 }
@@ -56,6 +57,7 @@ function plate(group:THREE.Group,a:CharacterAnalysis){
 export async function review(group:THREE.Group,a:CharacterAnalysis,passes:number){
   const records:object[]=[];
   group.userData.review=records;
+  group.userData.reviewAngles=[0,45,90,135,180,225,270,315];
   const actions:Record<string,[RegExp,number]>={
     deeper_back:[/^(jacket_back_|robe_inner_tunic|jacket_torso)/,1.035],
     shallower_back:[/^(jacket_back_|robe_inner_tunic|jacket_torso)/,.98],

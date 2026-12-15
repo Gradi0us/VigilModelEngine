@@ -47,7 +47,7 @@ try{
    label(74,y(v)+6,v,16,muted,'end',true);
  }
  data.forEach((d,i)=>{
-   label(x(i),484,'V'+versions[i],20,ink,'middle',true);
+   label(x(i),484,'V'+versions[i],16,ink,'middle',true);
    line(x(i),135,x(i),448,'#293438');
  });
  for(const j of [1,2,3,0]){
@@ -73,7 +73,7 @@ try{
  await screen(svg+'</svg>','v'+versions.at(-1)+'-scores');
  if(process.argv.includes('--renders')){
    const root='services/engine-api/workspace/exports/';
-   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F','v6.4/stance','../audit65/fixed'];
+   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F','v6.4/stance','../audit65/fixed','../audit65/rc2'];
    const titles=['Tripo · Tham chiếu',...versions.map(v=>'V'+v)];
    assert.equal(dirs.length,titles.length);
    await p.setViewportSize({width:315*dirs.length,height:1080});

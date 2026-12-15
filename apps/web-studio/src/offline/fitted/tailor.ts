@@ -39,7 +39,14 @@ export function tailor(b:Builder){
       if(name==='robe_apron')stitch('return',true,0,.0018,m);
       if(border&&high)stitch('border',false,1,.001,braid);
     }
-    if(name==='jacket_back_L'||name==='jacket_torso')stitch('spine',true,name==='jacket_torso'?0:n,.0019);
+    if(name==='jacket_back_L')stitch('spine',true,n,.0019);
+    if(name==='jacket_torso'){
+      // A UV seam on the back is not evidence of a raised piping strip.
+      const opening=b.group.getObjectByName(name)?.userData.opening;
+      if(opening)for(const [side,col] of opening.entries())
+        stitch('placket_'+side,true,col,.0013,raised?braid:m);
+    }
+    if(name==='jacket_stand_collar')stitch('neck',false,k,.0011,m);
     if(/^sleeve_[LR]$|^inner_cuff_|^bracer_/.test(name))stitch('cuff',false,0,.002,raised?braid:thread);
     if(/^boot_/.test(name)){
       stitch('welt',false,0,.0022,b.lining);

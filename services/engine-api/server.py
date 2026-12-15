@@ -554,6 +554,27 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
         try:
+            if path == "/api/gemma/rear-fill":
+                if urlparse(self.headers.get("Origin", "")).hostname not in {"localhost","127.0.0.1","::1","tauri.localhost"}:
+                    return self._error(403, "Local Studio only")
+                if self.headers.get("Content-Length") != str(512*512*4):
+                    return self._error(400, "Expected 512 square RGBA")
+                if not GEMMA_LOCK.acquire(blocking=False):
+                    return self._error(409, "Model busy")
+                try:
+                    from pipeline.analysis.rear_fill import repair
+                    rgb = repair(self.rfile.read(512*512*4))
+                except Exception:
+                    return self._error(503, "Local LaMa unavailable")
+                finally:
+                    GEMMA_LOCK.release()
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type","application/octet-stream")
+                self.send_header("Content-Length",str(len(rgb)))
+                self.end_headers()
+                self.wfile.write(rgb)
+                return
             if path == "/api/gemma/review":
                 return self._gemma_details(review=True)
             if path == "/api/vigil/profile":

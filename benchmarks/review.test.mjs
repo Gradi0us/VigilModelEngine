@@ -9,10 +9,11 @@ const result=await build({entryPoints:['apps/web-studio/src/offline/fitted/revie
   }}]});
 const {review}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
 globalThis.OffscreenCanvas=class{
+  constructor(width,height){this.width=width;this.height=height;}
   getContext(){return this;}
   putImageData(){} fillRect(){} drawImage(){}
   getImageData(){return {data:new Uint8ClampedArray(256*512*4)}}
-  convertToBlob(){return new Blob()}
+  convertToBlob(){assert.equal(this.width,768);assert.equal(this.height,1536);return new Blob()}
 };
 const source={image:{width:256,height:512},mask:new Uint8Array(256*512).fill(1),bounds:{h:512,y:0},warnings:[]};
 function fixture(z){
@@ -26,6 +27,7 @@ test('a local edit leaves the front untouched and stops on a repeated vote',asyn
   const {group,p}=fixture(-.1);
   globalThis.fetch=async()=>Response.json({correction:'deeper_back'});
   await review(group,source,3);
+  assert.deepEqual(group.userData.reviewAngles,[0,45,90,135,180,225,270,315]);
   assert.deepEqual(group.userData.review.map(r=>r.accepted),[true,false]);
   assert.ok(Math.abs(p.getZ(0)+.1035)<1e-6);
   const front=fixture(.11);

@@ -39,8 +39,6 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
         const correction=measured.reach*.72;
         for(let i=0;i<rings.length;i++)rings[i][4]!+=correction*smooth(i/19);
         measured.reach-=correction;
-        const mid=rings[23];
-        b.positionJoint(fore,new Vector3(mid[3]!,1-measured.elbow,mid[4]!).multiplyScalar(b.h));
       }
       // Pull the top cap underneath the torso instead of leaving a raised
       // cylinder. Match its width continuously to the measured upper arm.
@@ -49,6 +47,18 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
         rings[i][3]!-=s*.012*blend;
         rings[i][0]+=.005*blend;
       }
+      // Correct the outside edge using intact rows only. Preserve the
+      // inner arm contour and share the offset with the elbow pivot.
+      for(let i=3;i<rings.length-1;i++){
+        const row=rings[i],edge=row[3]!+s*row[1];
+        const delta=f.silhouette(row[0],s,edge,.006)-edge;
+        const support=smooth((i-3)/4)*smooth((rings.length-1-i)/5);
+        const move=delta*support*.42;
+        row[3]!+=move;
+        row[1]+=s*move;
+      }
+      const pivot=rings[23];
+      b.positionJoint(fore,new Vector3(pivot[3]!,1-measured.elbow,pivot[4]!).multiplyScalar(b.h));
       if(split>1&&split<rings.length){
         const [y,r,z,x,d]=rings[split];
         const rim:Section[]=[[y-.005,r+.0015,z+.0015,x,d],[y,r+.0015,z+.0015,x,d],[y,r-.0004,z-.0004,x,d]];
