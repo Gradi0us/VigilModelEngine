@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.11 · Xem toàn bộ lưới, không khóa FPS
+
+[Đo tốc độ xem và checklist](docs/REPORT-v6-vigil-6511.md) · Thêm mức 1 triệu tam giác, giữ riêng biên độ chuyển động và chế độ xem. Nút cạnh FPS đổi giữa toàn bộ lưới và LOD tự động.
+
+![Kiểm tra vòng render](docs/benchmarks/v6.5.11-frames.png)
+
 ## V6.5.10 · Tam giác từng lớp vải và thử chuyển động
 
 [Checklist và số đo](docs/REPORT-v6-vigil-6510.md) · Chỉnh độc lập 9 nhóm vải trong Vigil Offline. Mở dòng thời gian để thử đi, chạy, leo trèo và ngồi xổm. Tripo4 giữ ở 81,26/100 tại 400K tam giác.

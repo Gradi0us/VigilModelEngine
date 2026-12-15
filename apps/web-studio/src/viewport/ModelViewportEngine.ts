@@ -400,6 +400,7 @@ export class ModelViewportEngine {
       this.resizeObserver = new ResizeObserver(() => this.resize());
       this.resizeObserver.observe(canvas.parentElement);
     }
+    document.addEventListener('visibilitychange',this.resetTime);
     this.installQaHandle();
     this.rafId = requestAnimationFrame(this.tick);
   }
@@ -416,20 +417,32 @@ export class ModelViewportEngine {
   }
 
   private softwareGPU=false;
-  generatingOffline = false;
-  private previewAt = 0;
+  private fullMesh=true;
+  private lodReady=false;
+
+  setFullMesh(full:boolean){
+    this.fullMesh=full;
+    if(!full&&!this.lodReady&&this.model&&this.stats.triangles>=200000){
+      this.lod.prepare(this.meshList,this.stats.triangles);
+      this.lodReady=true;
+    }
+  }
+
+  private resetTime=()=>{
+    this.clock.start();
+    this.frameCount=0;
+    this.lastTelemetry=performance.now();
+  };
+
   private tick = (): void => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.tick);
-    // Reserve GPU/CPU time for the scanner, especially on software WebGL.
-    if(document.hidden || (this.generatingOffline&&this.softwareGPU))return;
-    const interval=this.generatingOffline?250:this.softwareGPU?160:0;
-    if(performance.now()-this.previewAt<interval)return;
-    this.previewAt = performance.now();
-    const dt = Math.min(this.clock.getDelta(), 0.1);
+    if(document.hidden)return;
+    const elapsed=this.clock.getDelta();
+    const dt=Math.min(elapsed,0.1);
 
     if (this.canonicalPose !== 'rest') this.applyCanonicalPose();
-    else if (this.mixer && this.playing) this.mixer.update(dt * this.speed);
+    else if (this.mixer && this.playing) this.mixer.update(elapsed * this.speed);
     // User slider overrides win over animated morph tracks.
     if (this.morphOverrides.size) this.applyMorphOverrides();
 
@@ -443,7 +456,11 @@ export class ModelViewportEngine {
 
     if (this.showSkeleton && this.model) this.updateSkeletonOverlay();
 
-    this.lod.draw(this.softwareGPU?7:this.camera.position.distanceTo(this.controls.target),()=>this.renderer.render(this.scene,this.camera));
+    if(this.fullMesh)this.renderer.render(this.scene,this.camera);
+    else {
+      const distance=this.camera.position.distanceTo(this.controls.target);
+      this.lod.draw(this.softwareGPU?distance*2:distance,()=>this.renderer.render(this.scene,this.camera));
+    }
 
     if (this.activeAction && this.opts.onFrameTime) {
       const dur = this.activeAction.getClip().duration;
@@ -468,6 +485,7 @@ export class ModelViewportEngine {
 
   dispose(): void {
     this.disposed = true;
+    document.removeEventListener('visibilitychange',this.resetTime);
     cancelAnimationFrame(this.rafId);
     this.resizeObserver?.disconnect();
     this.canvas.removeEventListener('pointerdown', this.onBrushPointerDown, { capture: true });
@@ -537,6 +555,7 @@ export class ModelViewportEngine {
   clearModel(): void {
     ++this.loadGeneration;
     this.lod.clear();
+    this.lodReady=false;
     if (!this.model) return;
     this.mixer?.stopAllAction();
     if (this.model) this.mixer?.uncacheRoot(this.model);
@@ -670,7 +689,7 @@ export class ModelViewportEngine {
     this.mixer = new THREE.AnimationMixer(root);
     this.applyVisibility();
     this.applyShadingMode(this.shadingMode);
-    if(root.getObjectByName('Vigil_Character')?.userData.autoLOD)this.lod.prepare(this.meshList,triangles);
+    this.setFullMesh(this.fullMesh);
     this.setCameraPreset('3q', true);
 
     return {

@@ -38,6 +38,8 @@ export function ThreeViewport() {
   });
   const [dragOver, setDragOver] = useState(false);
 
+  const autoLOD=useStudioStore(s=>s.generationConfig.generateLODs);
+  const update=useStudioStore(s=>s.updateGenerationConfig);
   const uiLang = useStudioStore((s) => s.uiLang);
   const shadingMode = useStudioStore((s) => s.materialState.shadingMode);
   const showSkeleton = useStudioStore((s) => s.materialState.showSkeleton);
@@ -54,7 +56,6 @@ export function ThreeViewport() {
     const fmt = new Intl.NumberFormat('en-US');
     const engine = new ModelViewportEngine(canvas, {
       onTelemetry: (t) => {
-        viewportClock.fps = t.fps;
         const h = hudRef.current;
         if (h.fps) h.fps.textContent = t.fps.toFixed(0).padStart(3, ' ');
         if (h.tris) h.tris.textContent = fmt.format(t.triangles);
@@ -84,6 +85,7 @@ export function ThreeViewport() {
     };
     const s0 = useStudioStore.getState();
     applyMaterial(s0.materialState);
+    engine.setFullMesh(!s0.generationConfig.generateLODs);
     engine.setPlaying(s0.isPlaying);
     engine.setSpeed(s0.playbackSpeed);
     engine.setLoop(s0.loopAnimation);
@@ -158,11 +160,8 @@ export function ThreeViewport() {
 
     // ---- store subscription (no React re-render path)
     const unsub = useStudioStore.subscribe((state, prev) => {
-      if (state.activeJob !== prev.activeJob) {
-        const job = state.activeJob;
-        engine.generatingOffline = !!job?.jobId.startsWith('offline-') &&
-          (job.status === 'queued' || job.status === 'running');
-      }
+      if(state.generationConfig.generateLODs!==prev.generationConfig.generateLODs)
+        engine.setFullMesh(!state.generationConfig.generateLODs);
       if (state.models !== prev.models || state.activeModelId !== prev.activeModelId) loadActive(state);
       if (state.materialState !== prev.materialState) applyMaterial(state.materialState);
       if (state.cameraPresetTrigger.seq !== prev.cameraPresetTrigger.seq) engine.setCameraPreset(state.cameraPresetTrigger.preset);
@@ -290,6 +289,12 @@ export function ThreeViewport() {
 
       {/* Top-right telemetry HUD */}
       <div className="pointer-events-none absolute right-3 top-3 z-20 flex items-center gap-3 rounded-md border border-white/[0.08] bg-[#121518]/90 px-3 py-1.5 font-['JetBrains_Mono'] text-[11px] tabular-nums text-white/50">
+        <button type="button" className="pointer-events-auto text-[#3DC2AE] hover:text-white"
+          aria-pressed={!autoLOD} onClick={()=>update({generateLODs:!autoLOD})}
+          title={t('Toggle full detail or distance-based preview. FPS is uncapped.',
+            'Đổi giữa toàn bộ lưới và giảm chi tiết theo khoảng cách. Không khóa FPS.')}>
+          {autoLOD?t('Auto LOD','LOD tự động'):t('Full mesh','Toàn bộ lưới')}
+        </button>
         <span>FPS <span ref={(el) => { hudRef.current.fps = el; }} className="text-[#3DC2AE]">--</span></span>
         <span className="h-3 w-px bg-white/[0.08]" />
         <span>TRIS <span ref={(el) => { hudRef.current.tris = el; }} className="text-white/85">0</span></span>

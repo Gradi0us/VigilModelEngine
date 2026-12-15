@@ -274,7 +274,7 @@ function GenerateTab() {
       <Section title={t('Cấu hình', 'Configuration')}>
         <div className="space-y-2">
           {offline && <>
-            <Toggle label="V6.5.10 · Desktop HQ (Multi-GPU)" checked={!!gemma} onChange={setGemma} />
+            <Toggle label="V6.5.11 · Desktop HQ (Multi-GPU)" checked={!!gemma} onChange={setGemma} />
             {gemma && <div className="space-y-1 text-[11px] text-[#9BA3AA]">
               <p>{t('V6.5: Gemma, YOLO26, DA3/DA2 đa GPU, Real-PLKSR và tự kiểm chứng họa tiết mặt sau. Nạp JSON để dùng lại.', 'V6.5: Local Gemma, YOLO26, multi-GPU DA3/DA2, Real-PLKSR and self-validated rear pattern recovery. Import JSON to reuse a scan.')}</p>
               <input type="file" accept=".json" aria-label="Gemma JSON" className="w-full" onChange={e=>setGemma(e.target.files?.[0]??true)} />
@@ -287,7 +287,7 @@ function GenerateTab() {
           {offline && <>
             <FabricControls/>
             <Toggle label={t('Bù chi tiết vùng khuất','Recover hidden fabric')} checked={config.detailRecovery!==false} onChange={detailRecovery=>update({detailRecovery})}/>
-            <Toggle label={t('Tự giảm lưới khi xem xa','Automatic preview LOD')} checked={config.generateLODs!==false} onChange={generateLODs=>update({generateLODs})}/>
+            <Toggle label={t('Tự giảm lưới khi xem xa','Automatic preview LOD')} checked={!!config.generateLODs} onChange={generateLODs=>update({generateLODs})}/>
             {gemma===true&&<Slider label={t('Vòng kiểm tra Gemma','Gemma review passes')} min={0} max={3} step={1} value={config.gemmaReviewPasses??2} onChange={v=>update({gemmaReviewPasses:v as 0|1|2|3})} format={String}/>}
           </>}
           {offline ? <p className="text-xs text-[#9BA3AA]">{t('Thử đi, chạy, trèo và ngồi xổm ở dòng thời gian', 'Test walking, running, climbing and squatting on the timeline')}</p> : <>

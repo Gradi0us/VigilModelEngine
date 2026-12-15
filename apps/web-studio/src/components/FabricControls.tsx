@@ -34,19 +34,21 @@ export function FabricControls(){
   const update=useStudioStore(s=>s.updateGenerationConfig);
   const {polyBudget,clothTriangles={},clothMotion=1}=config;
   const presets=[
-    [240000,.75,'high',t('Mượt','Smooth')],
-    [400000,1,'ultra',t('Cân bằng','Balanced')],
-    [720000,1,'maximum',t('Chi tiết','Detail')]
+    [240000,'high',t('Nhẹ','Light')],
+    [400000,'ultra',t('Cân bằng','Balanced')],
+    [720000,'maximum',t('Chi tiết','Detail')],
+    [1000000,'maximum',t('Tối đa','Max detail')]
   ] as const;
   return <div className="space-y-2">
-    <div className="grid grid-cols-3 gap-1">
-      {presets.map(([value,motion,quality,label])=>
-        <button type="button" key={value} aria-pressed={polyBudget===value&&clothMotion===motion}
+    <div className="grid grid-cols-2 gap-1">
+      {presets.map(([value,quality,label])=>
+        <button type="button" key={value} aria-pressed={polyBudget===value}
           className="rounded border border-zinc-700 p-1 text-[11px] aria-pressed:border-teal-400 aria-pressed:text-teal-300"
-          onClick={()=>update({polyBudget:value,quality,clothMotion:motion,generateLODs:true})}>
+          onClick={()=>update({polyBudget:value,quality})}>
           {label}<span className="block font-mono-tabular">{value/1000}K</span>
         </button>)}
     </div>
+    <p className="text-[11px] text-[#9BA3AA]">{t('Không khóa FPS. Có thể nhập trên 1 triệu tam giác.','Uncapped FPS. You can enter more than 1M triangles.')}</p>
     <Target label={t('Tam giác cơ sở','Base triangles')} value={polyBudget}
       change={v=>update({polyBudget:v??400000})}/>
     <details className="rounded border border-white/10 p-2 text-[11px]">

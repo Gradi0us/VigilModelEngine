@@ -184,7 +184,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     backend: 'vigil-offline',
     rigTier: 'ultra-539',
     enabledRegions: [...ALL_REGIONS],
-    polyBudget: 400000, quality:'ultra', detailRecovery:true, gemmaReviewPasses:2, generateLODs:true, processingMode:'device-only',
+    polyBudget: 400000, quality:'ultra', detailRecovery:true, gemmaReviewPasses:2, generateLODs:false, processingMode:'device-only',
     textureResolution: 4096,
     enableClothSim: true,
     enableHairCards: true,
@@ -332,6 +332,7 @@ export function selectActiveModel(s: StudioState): ModelAssetRecord | undefined 
 }
 
 /** Transient mutable clock written by the viewport each frame; read by the Canvas timeline via rAF. */
+// Editing timebase only. The live FPS counter is independent.
 export const viewportClock = { currentTime: 0, duration: 4.0, fps: 60, clipName: 'Walk_Sword' };
 
 export interface ViewportEngineHandle {
