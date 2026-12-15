@@ -1,3 +1,4 @@
+import {FabricControls} from './FabricControls';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Eye, EyeOff, Focus, Grid3x3, Loader2, Paintbrush, Play, RotateCcw, Search, SunDim, Sparkles, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -273,7 +274,7 @@ function GenerateTab() {
       <Section title={t('Cấu hình', 'Configuration')}>
         <div className="space-y-2">
           {offline && <>
-            <Toggle label="V6.5 · Desktop HQ (Multi-GPU)" checked={!!gemma} onChange={setGemma} />
+            <Toggle label="V6.5.10 · Desktop HQ (Multi-GPU)" checked={!!gemma} onChange={setGemma} />
             {gemma && <div className="space-y-1 text-[11px] text-[#9BA3AA]">
               <p>{t('V6.5: Gemma, YOLO26, DA3/DA2 đa GPU, Real-PLKSR và tự kiểm chứng họa tiết mặt sau. Nạp JSON để dùng lại.', 'V6.5: Local Gemma, YOLO26, multi-GPU DA3/DA2, Real-PLKSR and self-validated rear pattern recovery. Import JSON to reuse a scan.')}</p>
               <input type="file" accept=".json" aria-label="Gemma JSON" className="w-full" onChange={e=>setGemma(e.target.files?.[0]??true)} />
@@ -284,16 +285,12 @@ function GenerateTab() {
             <Slider label={t('Độ mở vạt trước', 'Front opening')} min={.12} max={.8} value={config.seamOpening ?? .37} step={.01} onChange={seamOpening=>update({seamOpening})} format={v=>Math.round(v*180/Math.PI)+'°'} />
           </>}
           {offline && <>
-            <div className="flex gap-1">
-              {([300000,400000,500000] as const).map((value,i)=>
-                <button key={value} className={'flex-1 rounded border px-1 py-2 text-xs '+(value===config.polyBudget?'border-teal-400 text-teal-300':'border-zinc-700')}
-                  onClick={()=>update({polyBudget:value,quality:([ 'high','ultra','maximum'] as const)[i]})}>{value/1000}K</button>)}
-            </div>
+            <FabricControls/>
             <Toggle label={t('Bù chi tiết vùng khuất','Recover hidden fabric')} checked={config.detailRecovery!==false} onChange={detailRecovery=>update({detailRecovery})}/>
             <Toggle label={t('Tự giảm lưới khi xem xa','Automatic preview LOD')} checked={config.generateLODs!==false} onChange={generateLODs=>update({generateLODs})}/>
             {gemma===true&&<Slider label={t('Vòng kiểm tra Gemma','Gemma review passes')} min={0} max={3} step={1} value={config.gemmaReviewPasses??2} onChange={v=>update({gemmaReviewPasses:v as 0|1|2|3})} format={String}/>}
           </>}
-          {offline ? <p className="text-xs text-[#9BA3AA]">{t('Khung xương 53 khớp · Đứng, đi và nắm tay', '53 joints · Idle, walk and grip')}</p> : <>
+          {offline ? <p className="text-xs text-[#9BA3AA]">{t('Thử đi, chạy, trèo và ngồi xổm ở dòng thời gian', 'Test walking, running, climbing and squatting on the timeline')}</p> : <>
           <label className="block text-[11px] text-[#9BA3AA]">
             {t('Cấp rig', 'Rig tier')}
             <select
@@ -323,16 +320,16 @@ function GenerateTab() {
               ))}
             </select>
           </label>
-          <Slider
+          {!offline&&<Slider
             label={t('Ngân sách tam giác', 'Triangle budget')}
             value={config.polyBudget}
             min={10000}
-            max={offline?500000:200000}
+            max={200000}
             step={5000}
             onChange={(v) => update({ polyBudget: v })}
             format={formatCount}
-          />
-          {<Toggle label={t('Mô phỏng vải', 'Cloth simulation')} checked={config.enableClothSim} onChange={(v) => update({ enableClothSim: v })} />}
+          />}
+          {<Toggle label={offline?t('Chuyển động vải theo xương','Rigged cloth motion'):t('Mô phỏng vải', 'Cloth simulation')} checked={config.enableClothSim} onChange={(v) => update({ enableClothSim: v })} />}
           <Toggle label="Hair cards" checked={config.enableHairCards} onChange={(v) => update({ enableHairCards: v })} />
           <Toggle
             label={t('Giữ nét khuôn mặt', 'Preserve face likeness')}

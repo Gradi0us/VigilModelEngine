@@ -25,7 +25,7 @@ export function offlineStudio(): Plugin {
     async closeBundle() {
       const root = resolve(config.root, config.build.outDir);
       const entries = (await filesUnder(root)).map(path => relative(root, path).split(sep).join('/'))
-        .filter(name => name !== 'sw.js').sort();
+        .filter(name => name !== 'sw.js' && name !== 'samples/xianxia_swordsman.glb').sort();
       const hash = createHash('sha256');
       for (const name of entries) hash.update(name).update(await readFile(resolve(root, name)));
       const cache = 'vigil-studio-' + hash.digest('hex').slice(0, 20);
@@ -56,7 +56,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  const key = request.mode === 'navigate' ? new URL('./index.html', self.registration.scope).href : request.url;
+  const key = request.mode === 'navigate' && new URL(request.url).pathname === new URL(self.registration.scope).pathname ? new URL('./index.html', self.registration.scope).href : request.url;
   if (!urls.has(key)) return;
   event.respondWith((async () => {
     const cached = await (await caches.open(cacheName)).match(key);

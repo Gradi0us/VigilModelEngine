@@ -32,7 +32,7 @@ try{
     await p.locator('input').setInputFiles(file);
     const download=p.waitForEvent('download',{timeout:900000});
     download.catch(()=>{});
-    const result=await p.evaluate(({worker,spec,budget,liveReview,trial})=>new Promise((resolve,reject)=>{
+    const result=await p.evaluate(({worker,spec,budget,clothMotion,clothTriangles,liveReview,trial})=>new Promise((resolve,reject)=>{
       const w=new Worker('/assets/'+worker,{type:'module'});
       const timer=setTimeout(()=>{w.terminate();reject(Error('Worker timeout'))},900000);
       w.onerror=e=>reject(Error(e.message));
@@ -45,8 +45,8 @@ try{
         a.href=URL.createObjectURL(new Blob([binary]));a.download='model.glb';a.click();
         resolve({meta,url:a.href});
       };
-      w.postMessage({spec,liveReview,file:document.querySelector('input').files[0],scanUrl:new URL('/face/scan.js',location.href).href,config:{preserveFaceLikeness:true,personMatte:!!spec&&!trial,polyBudget:budget}});
-    }),{worker,spec,trial,liveReview:!!process.env.VIGIL_REVIEW_PORT,budget:Number(process.env.VIGIL_BUDGET||400000)});
+      w.postMessage({spec,liveReview,file:document.querySelector('input').files[0],scanUrl:new URL('/face/scan.js',location.href).href,config:{preserveFaceLikeness:true,personMatte:!!spec&&!trial,polyBudget:budget,clothMotion,clothTriangles}});
+    }),{worker,spec,trial,clothMotion:Number(process.env.VIGIL_SWAY??1),clothTriangles:JSON.parse(process.env.VIGIL_LAYERS||"{}"),liveReview:!!process.env.VIGIL_REVIEW_PORT,budget:Number(process.env.VIGIL_BUDGET||400000)});
     const fileOut=path.join(dir,'model.glb');
     await (await download).saveAs(fileOut);
     await p.evaluate(url=>URL.revokeObjectURL(url),result.url);

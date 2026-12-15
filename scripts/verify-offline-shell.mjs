@@ -28,13 +28,13 @@ try {
   await page.reload({waitUntil:'domcontentloaded'});
   const check = await page.evaluate(async () => {
     const {measureStretch} = await import('/mesh-quality.js');
-    const mesh = await fetch('/samples/xianxia_swordsman.glb').then(r => r.arrayBuffer());
+    const sample = await caches.match('/samples/xianxia_swordsman.glb');
     await document.fonts.load('16px "IBM Plex Sans"');
-    return {header:new TextDecoder().decode(mesh.slice(0,4)), loaded:document.fonts.check('16px "IBM Plex Sans"'),
+    return {sampleCached:!!sample, loaded:document.fonts.check('16px "IBM Plex Sans"'),
       stretch:await measureStretch(new Float32Array([0,0,0, 0,1,0]),new Float32Array([0,0,0, 0,3,0]),new Uint32Array([0,1]))};
   });
-  assert.deepEqual(check,{header:'glTF',loaded:true,stretch:{maxStretch:3,overDouble:1,edgeCount:1}});
-  console.log('PASS offline reload, sample GLB, bundled font and WASM mesh QA');
+  assert.deepEqual(check,{sampleCached:false,loaded:true,stretch:{maxStretch:3,overDouble:1,edgeCount:1}});
+  console.log('PASS offline reload, no sample GLB, bundled font and WASM mesh QA');
 } finally {
   await browser?.close();
   server.closeAllConnections();

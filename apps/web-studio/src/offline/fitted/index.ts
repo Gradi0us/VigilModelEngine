@@ -2,6 +2,7 @@ import {sectionDepth,materialLayer} from './layers';
 import {validateGrip} from './skinWeights';
 import {bindingOcclusion} from './occlusion';
 import {drape} from './drape';
+import {bindLongRobe} from './clothWeights';
 import {allocate} from './allocate';
 import type {HandScans} from './hands';
 import {tailor} from './tailor';
@@ -74,6 +75,7 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details,spec?.clothField,backRef,spec?.clothParse);
   b.group.userData.autoLOD=cfg.generateLODs!==false;
   allocate(b);
+  bindLongRobe(b.group);
   displaceCloth(b.group,a,f,spec?.clothField);
   if(cfg.detailRecovery!==false)bindingOcclusion(b);
   validateGrip(b.group);
@@ -93,6 +95,6 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
     }
   }
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.5.9',usedBackRef:!!backRef,measurements,gapRows};
+  b.group.userData.fit={version:'6.5.10',usedBackRef:!!backRef,measurements,gapRows};
   return b.group;
 }

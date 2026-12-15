@@ -224,11 +224,13 @@ export function looseSleeve(b:Builder,s:number,side:string,wx:number,wrist:numbe
     const t=mix(wrist,end,i/20);
     return edge(t);
   });
+  const drop='drape_'+side;
+  b.joint(drop,[wx*b.h,(1-wrist)*b.h,.012*b.h],'forearm_'+side);
   sheet('sleeve_drape_'+side,14,20,(u,v)=>{
     const q=s>0?u:1-u;
     const y=mix(wrist+.049-.034*q,end-.046*q,v);
     const width=mix(.089,.037,v)+.008*Math.sin(4*v);
     const x=path[Math.round(20*v)]-s*(1-q)*width;
     return [x,y,-.02+.018*Math.sin(q*Math.PI)+.006*Math.cos(5*Math.PI*q+2*v)];
-  },ivory,weight,.001);
+  },ivory,(_,y)=>['forearm_'+side,drop,smooth(((1-wrist)*b.h-y)/.13)],.001);
 }

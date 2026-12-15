@@ -11,8 +11,9 @@ function refine(mesh:THREE.Mesh,goal:number){
   const pos=arrays.position,skin=Array.from(g.attributes.skinIndex.array),wt=Array.from(g.attributes.skinWeight.array);
   let triangles=Array.from(g.index!.array);
   const head=mesh.name==='head_face',fabric=/^(robe_|sleeve_|outer_|jacket_|trouser_)/.test(mesh.name);
-  const key=(a:number,b:number)=>Math.min(a,b)*1048576+Math.max(a,b);
-  for(let pass=0;pass<6&&triangles.length/3<goal-1;pass++){
+  // Pair keys stay unique when a panel crosses 2^20 vertices.
+  const key=(a:number,b:number)=>Math.max(a,b)**2+Math.min(a,b);
+  while(triangles.length/3<goal-1){
     const normals=g.attributes.normal;
     const edges=new Map<number,{a:number;b:number;score:number;uses:number;mid:number}>();
     for(let i=0;i<triangles.length;i++){
@@ -62,6 +63,7 @@ function refine(mesh:THREE.Mesh,goal:number){
       if(y<0)out.push(a,x,c,x,b,c);
       else out.push(a,x,c,x,b,y,x,y,c);
     }
+    if(out.length===triangles.length)break;
     triangles=out;
     g.setIndex(triangles);
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -94,10 +96,22 @@ function category(n:string){
   if(/^seam_/.test(n))return 'seams';
   return 'other';
 }
-export function allocate(b:Builder){
+function clothLayer(n:string){
+  if(/^robe_inner_skirt/.test(n))return 'skirt';
+  if(/^robe_inner/.test(n))return 'shirt';
+  if(/^robe_lining/.test(n))return 'lining';
+  if(/^robe_apron/.test(n))return 'apron';
+  if(/^(outer_robe|jacket_tail)/.test(n))return 'panels';
+  if(/^(jacket_|shoulder_|robe_yoke)/.test(n))return 'coat';
+  if(/^(sleeve_|bracer)/.test(n))return 'sleeves';
+  if(/^trouser/.test(n))return 'trousers';
+  if(/^(seam_|collar_|robe_trim|robe_jade|waist_sash|sash_)/.test(n))return 'trim';
+}
+export function allocate(b:Pick<Builder,'cfg'|'group'>){
   const request=b.cfg.polyBudget;
-  if(!(request>=300000))return;
-  const budget=Math.min(500000,Math.floor(request));
+  const overrides=b.cfg.clothTriangles??{};
+  if(!Number.isSafeInteger(request)||request<=0)throw Error('Invalid triangle budget');
+  const budget=request;
   const weights={head:14,hair:12,hands:14,body:9,inner:7,coat:15,arms:8,lower:10,feet:4,other:5,seams:2};
   // Reallocate triangles to supported garment and joint detail.
   const articulated=b.group.children.some(m=>m.userData.handFit?.source==='landmarks'||
@@ -115,7 +129,7 @@ export function allocate(b:Builder){
   });
   const extra=budget-groups.reduce((s,g)=>s+g.base,0);
   const total=groups.reduce((s,g)=>s+g.add,0);
-  const stats:Record<string,number>={};
+  const targets=new Map<THREE.Mesh,number>();
   for(const {list,name,add} of groups){
     const factors=list.map(m=>{
       const n=m.name;
@@ -126,13 +140,48 @@ export function allocate(b:Builder){
     });
     const sum=factors.reduce((a,b)=>a+b,0);
     for(let i=0;i<list.length;i++){
-      const m=list[i],target=count(m)+Math.floor(extra*add/total*factors[i]/sum);
-      if(target>count(m)+1)refine(m,target);
+      const m=list[i],target=count(m)+(extra>0&&total&&sum?Math.floor(extra*add/total*factors[i]/sum):0);
+      targets.set(m,target);
     }
-    stats[name]=list.reduce((v,m)=>v+count(m),0);
   }
-  const deficit=budget-Object.values(stats).reduce((a,b)=>a+b,0);
+  // Fix rounding before overrides so changing one layer never borrows from another.
   const face=parts.find(m=>m.name==='head_face');
+  const spare=budget-[...targets.values()].reduce((a,b)=>a+b,0);
+  if(face&&spare>0)targets.set(face,targets.get(face)!+spare);
+  const layers:Record<string,{base:number;target:number;actual:number}>={};
+  const present=new Set(parts.map(m=>clothLayer(m.name)));
+  for(const id of present){
+    if(!id)continue;
+    const meshes=parts.filter(m=>clothLayer(m.name)===id);
+    const base=meshes.reduce((s,m)=>s+count(m),0);
+    const goal=overrides[id];
+    if(goal!==undefined){
+      if(!Number.isSafeInteger(goal)||goal<=0)throw Error('Invalid triangle target: '+id);
+      let remaining=Math.max(0,goal-base),weight=base;
+      for(const m of meshes){
+        const share=Math.round(remaining*count(m)/weight);
+        targets.set(m,count(m)+share);
+        remaining-=share;
+        weight-=count(m);
+      }
+    }
+    layers[id]={base,target:goal??meshes.reduce((s,m)=>s+targets.get(m)!,0),actual:0};
+  }
+  const planned=[...targets.values()].reduce((a,b)=>a+b,0);
+  // glTF binary chunk lengths are uint32. Reject impossible exports before subdivision.
+  if(!Number.isSafeInteger(planned)||planned*3*2>=2**32)throw Error('GLB exceeds 4 GiB. Reduce triangle targets.');
+  const stats:Record<string,number>={};
+  for(const [m,target] of targets){
+    if(target>count(m)+1)refine(m,target);
+    const id=clothLayer(m.name);
+    if(id){
+      m.userData.clothLayer=id;
+      layers[id].actual+=count(m);
+    }
+    const name=category(m.name);
+    stats[name]=(stats[name]??0)+count(m);
+  }
+  const deficit=planned-Object.values(stats).reduce((a,b)=>a+b,0);
   if(face&&deficit>0){const old=count(face);refine(face,old+deficit);stats.head+=count(face)-old;}
-  b.group.userData.budget={requested:budget,actual:stats};
+  b.group.userData.budget={requested:budget,planned,actual:stats,layers};
 }

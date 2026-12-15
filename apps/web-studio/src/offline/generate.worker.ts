@@ -11,6 +11,7 @@ import {scanHands} from './fitted/hands';
 import {auditViews} from './fitted/visibility';
 import {fillSeam} from './fitted/rearFill';
 import {review} from './fitted/review';
+import {allocate} from './fitted/allocate';
 import {fitFromReference} from './fitted';
 import type {BackReference} from './fitted/project';
 import { buildCharacter } from './geometry';
@@ -147,7 +148,10 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
       if(group.userData.visibilityAudit.hands?.some((h:{disconnected:boolean})=>h.disconnected))
         analysis.warnings.push('Kiểm tra các phần rời của bàn tay ở tư thế nghỉ.');
     }
-    if(!fitted) addTextiles(group, analysis, data.spec);
+    if(!fitted){
+      addTextiles(group, analysis, data.spec);
+      allocate({group,cfg:data.config});
+    }
     group.userData.vigil = { matte:isolated?.method, gemma:data.spec ? {...data.spec,clothParse:data.spec.clothParse?{...data.spec.clothParse,classes:undefined}:undefined,regionAtlas:data.spec.regionAtlas?{
       width:data.spec.regionAtlas.width,height:data.spec.regionAtlas.height,
       regions:Object.fromEntries(Object.entries(data.spec.regionAtlas.regions??{}).map(([name,{material,depth,confidence,source,box}])=>[name,{material,depth,confidence,source,box}]))
@@ -174,7 +178,7 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
     progress(0.78, 'V6.5 · Xuất GLB');
     const binary = await new GLTFExporter().parseAsync(group, { binary: true, animations: group.animations });
     if (!(binary instanceof ArrayBuffer)) throw new Error('GLB export failed');
-    self.postMessage({ binary, visibilityAudit:group.userData.visibilityAudit, hasGemma:!!data.spec, triangles, vertices, boneCount, morphCount, clips: group.animations.map(a => a.name), warnings: analysis.warnings, partEvidence }, { transfer: [binary] });
+    self.postMessage({ binary, budget:group.userData.budget, visibilityAudit:group.userData.visibilityAudit, hasGemma:!!data.spec, triangles, vertices, boneCount, morphCount, clips: group.animations.map(a => a.name), warnings: analysis.warnings, partEvidence }, { transfer: [binary] });
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : String(error) });
   }

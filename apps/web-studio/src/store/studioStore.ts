@@ -31,7 +31,7 @@ export interface LoadedRuntimeState {
   boneCount: number;
   morphCount: number;
   maxBoneInfluences: number;
-  meshes: { name: string; triangles: number; visible: boolean }[];
+  meshes: { name: string; triangles: number; visible: boolean; clothLayer?: string }[];
   boneNames: string[];
   clips: { name: string; duration: number }[];
   morphNames: string[];
@@ -53,24 +53,6 @@ export interface CloudSettings {
   customEndpoint: string;
   triposgEndpoint: string;
 }
-
-export const HERO_SAMPLE_ID = 'xianxia-539';
-
-const HERO_SAMPLE: ModelAssetRecord = {
-  id: HERO_SAMPLE_ID,
-  name: 'Xianxia Swordsman',
-  sourceLabel: 'Hero Sample',
-  createdAt: '2026-12-01T00:00:00.000Z',
-  glbUrl: '/samples/xianxia_swordsman.glb',
-  referenceImageUrl: '/samples/xianxia_reference.jpg',
-  backend: 'local-blender-cv',
-  rigTier: 'ultra-539',
-  triangles: 55572,
-  vertices: 0,
-  boneCount: 539,
-  morphCount: 26,
-  clips: ['Walk', 'Walk_Sword', 'Idle_Stance', 'Speech_Monologue', 'Expressions_Cycle'],
-};
 
 const CLOUD_STORAGE_KEY = 'vigil.cloudSettings.v1';
 const LANG_STORAGE_KEY = 'vigil.uiLang';
@@ -190,11 +172,11 @@ export interface StudioState {
   setDelightStrength: (v: number) => void;
 }
 
-export const useStudioStore = create<StudioState>((set) => ({
+export const useStudioStore = create<StudioState>((set, get) => ({
   uiLang: loadLang(),
   activeTab: 'generate',
-  models: [HERO_SAMPLE],
-  activeModelId: HERO_SAMPLE_ID,
+  models: [],
+  activeModelId: '',
   apiHealth: { checked: false, online: false, blenderAvailable: false, gpuName: '', da3Available: false, yolo26Available: false },
   activeJob: null,
   generationConfig: {
@@ -223,7 +205,7 @@ export const useStudioStore = create<StudioState>((set) => ({
     showSkeleton: false,
   },
   cameraPresetTrigger: { preset: '3q', seq: 0 },
-  activeClip: 'Walk_Sword',
+  activeClip: '',
   isPlaying: true,
   playbackSpeed: 1,
   loopAnimation: true,
@@ -233,7 +215,7 @@ export const useStudioStore = create<StudioState>((set) => ({
   hiddenMeshes: [],
   hiddenBoneRegions: [],
   selectedBoneName: null,
-  compareState: { mode: 'off', splitRatio: 0.5, opacity: 0.5, referenceDataUrl: '/samples/xianxia_reference.jpg' },
+  compareState: { mode: 'off', splitRatio: 0.5, opacity: 0.5, referenceDataUrl: '' },
   cloudSettings: loadCloudSettings(),
   selectedPartName: null,
   isolatedPartName: null,
@@ -272,12 +254,12 @@ export const useStudioStore = create<StudioState>((set) => ({
     useStudioStore.getState().addModel(record);
     useStudioStore.getState().setActiveModel(record.id);
   },
-  removeModel: (id) =>
-    set((s) => {
-      if (id === HERO_SAMPLE_ID) return s;
-      const models = s.models.filter((m) => m.id !== id);
-      return { models, activeModelId: s.activeModelId === id ? HERO_SAMPLE_ID : s.activeModelId };
-    }),
+  removeModel: (id) => {
+    const {models,activeModelId,setActiveModel}=get();
+    const remaining=models.filter(m=>m.id!==id);
+    if(activeModelId===id)setActiveModel(remaining[0]?.id ?? '');
+    set({models:remaining});
+  },
   setActiveModel: (activeModelId) =>
     set((s) => {
       const model = s.models.find((m) => m.id === activeModelId);
@@ -291,7 +273,7 @@ export const useStudioStore = create<StudioState>((set) => ({
         canonicalPose: 'rest',
         magicBrush: { ...s.magicBrush, enabled: false, strokeCount: 0 },
         morphWeights: {},
-        loadedRuntime: { ...EMPTY_RUNTIME, loading: true },
+        loadedRuntime: { ...EMPTY_RUNTIME, loading: !!model },
         activeClip: model?.clips[0] ?? '',
         compareState: { ...s.compareState, referenceDataUrl: model?.referenceImageUrl ?? '' },
       };

@@ -1,3 +1,4 @@
+import {movementClips} from '../offline/geometry/motion';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {ViewLOD} from './lod';
@@ -78,7 +79,7 @@ function channelMaterial(tex: THREE.Texture | null, channel: 'g' | 'b', scalar: 
 export interface LoadedModelMetadata {
   bones: THREE.Bone[];
   boneNames: string[];
-  meshes: { name: string; triangles: number; visible: boolean }[];
+  meshes: { name: string; triangles: number; visible: boolean; clothLayer?: string }[];
   morphNames: string[];
   clips: { name: string; duration: number }[];
   triangles: number;
@@ -532,7 +533,9 @@ export class ModelViewportEngine {
 
   // ---------------------------------------------------------------- loading
 
-  private clearModel(): void {
+  private loadGeneration = 0;
+  clearModel(): void {
+    ++this.loadGeneration;
     this.lod.clear();
     if (!this.model) return;
     this.mixer?.stopAllAction();
@@ -584,7 +587,9 @@ export class ModelViewportEngine {
   }
 
   async loadModel(urlOrObjectUrl: string): Promise<LoadedModelMetadata> {
+    const generation = ++this.loadGeneration;
     const gltf = await new GLTFLoader().loadAsync(urlOrObjectUrl);
+    if (generation !== this.loadGeneration) throw new Error('Model selection changed');
     if (this.disposed) throw new Error('Viewport disposed during load');
     this.clearModel();
 
@@ -625,7 +630,7 @@ export class ModelViewportEngine {
       const tris = triangleCount(mesh.geometry);
       triangles += tris;
       vertices += mesh.geometry.getAttribute('position')?.count ?? 0;
-      meshes.push({ name: mesh.name || `mesh_${meshes.length}`, triangles: tris, visible: mesh.visible });
+      meshes.push({ name: mesh.name || `mesh_${meshes.length}`, triangles: tris, visible: mesh.visible, clothLayer: mesh.userData.clothLayer });
       if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
         const sk = (mesh as THREE.SkinnedMesh).skeleton;
         if (!this.skeletons.includes(sk)) this.skeletons.push(sk);
@@ -654,7 +659,14 @@ export class ModelViewportEngine {
     );
 
     // Animation
-    this.clips = gltf.animations ?? [];
+    this.clips = [...(gltf.animations ?? [])];
+    // Offer motion previews to older Vigil rigs. Imported animations take precedence.
+    if(['hips','cloth_hem_L','cloth_hem_R','sash_tie','thigh_L'].every(n=>root.getObjectByName(n) instanceof THREE.Bone)){
+      for(const clip of movementClips()){
+        if(!this.clips.some(c=>c.name===clip.name)&&clip.tracks.every(track=>
+          root.getObjectByName(track.name.split('.')[0]) instanceof THREE.Bone))this.clips.push(clip);
+      }
+    }
     this.mixer = new THREE.AnimationMixer(root);
     this.applyVisibility();
     this.applyShadingMode(this.shadingMode);

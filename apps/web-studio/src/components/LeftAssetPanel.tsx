@@ -5,7 +5,6 @@ import { useState, type ReactNode } from 'react';
 import { Box, ChevronDown, ChevronLeft, ChevronRight, ImagePlus, Trash2, X } from 'lucide-react';
 import { RIG_TIER_PRESETS } from '@vigil/model-schema';
 import {
-  HERO_SAMPLE_ID,
   useReferenceInputs,
   useStudioStore,
   type ReferenceSlot,
@@ -241,21 +240,19 @@ export function LeftAssetPanel() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate text-[12px] text-[#ECEEEE]">{m.name}</span>
-                        {m.id !== HERO_SAMPLE_ID && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (m.backend === 'vigil-offline') {
-                                void removeOffline(m.id).then(()=>removeModel(m.id)).catch(err=>toast.error(String(err)));
-                              } else removeModel(m.id);
-                            }}
-                            title={t('Xóa', 'Remove')}
-                            className="opacity-0 group-hover:opacity-100 text-[#677078] hover:text-[#E0705E]"
-                          >
-                            <Trash2 size={12} strokeWidth={1.75} />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (m.backend === 'vigil-offline') {
+                              void removeOffline(m.id).then(()=>removeModel(m.id)).catch(err=>toast.error(String(err)));
+                            } else removeModel(m.id);
+                          }}
+                          title={t('Xóa', 'Remove')}
+                          className="opacity-0 group-hover:opacity-100 text-[#677078] hover:text-[#E0705E]"
+                        >
+                          <Trash2 size={12} strokeWidth={1.75} />
+                        </button>
                       </div>
                       <span className="mt-0.5 inline-block rounded-sm border border-white/[0.12] px-1 text-[10px] leading-4 text-[#9BA3AA]">
                         {m.sourceLabel}

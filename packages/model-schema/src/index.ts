@@ -313,6 +313,8 @@ export interface GenerationConfig {
   canonicalPose?: CanonicalPoseId;
   enabledRegions: RigRegionKey[];
   polyBudget: number;
+  clothTriangles?: Partial<Record<'coat'|'shirt'|'sleeves'|'panels'|'lining'|'apron'|'skirt'|'trousers'|'trim',number>>;
+  clothMotion?: number;
   textureResolution: 1024 | 2048 | 4096 | 8192;
   quality?: 'high'|'ultra'|'maximum';
   gemmaReviewPasses?: 0|1|2|3;

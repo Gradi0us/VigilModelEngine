@@ -141,6 +141,13 @@ export function AnimationTimeline() {
   const loop = useStudioStore((s) => s.loopAnimation);
   const setLoop = useStudioStore((s) => s.setLoopAnimation);
   const activeClip = useStudioStore((s) => s.activeClip);
+  const clips = useStudioStore(s=>s.loadedRuntime.clips);
+  const selectClip = useStudioStore(s=>s.setActiveClip);
+  const labels:Record<string,string>={
+    Idle_Breathing:t('Đứng nghỉ','Idle'), Walk_Cycle:t('Đi bộ','Walk'),
+    Run_Cycle:t('Chạy bộ','Run'), Climb_Cycle:t('Leo trèo','Climb'),
+    Squat_Test:t('Ngồi xổm','Squat'), Hand_Grip:t('Nắm tay','Grip')
+  };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timecodeRef = useRef<HTMLSpanElement>(null);
   const draggingRef = useRef(false);
@@ -204,7 +211,11 @@ export function AnimationTimeline() {
         <span ref={timecodeRef} className="ml-2 font-mono-tabular text-[12px] text-[#ECEEEE]">
           00:00:00 / 00:00:00
         </span>
-        <span className="ml-3 truncate text-[11px] text-[#677078]">{activeClip || '—'}</span>
+        {clips.length>0&&<select aria-label={t('Thử chuyển động','Test motion')}
+          className="ml-2 min-w-0 max-w-40 rounded border border-white/10 bg-[#191F21] px-2 py-1 text-xs text-[#3DC2AE]"
+          value={activeClip} onChange={e=>{selectClip(e.target.value);setPlaying(true);}}>
+          {clips.map(c=><option key={c.name} value={c.name}>{labels[c.name]??c.name}</option>)}
+        </select>}
 
         <div className="ml-auto flex items-center gap-1">
           <span className="mr-1 text-[11px] text-[#677078]">{t('Tốc độ', 'Speed')}</span>

@@ -8,7 +8,7 @@ interface Measurements {
   colors?: Partial<Record<'cloth'|'trim'|'hair'|'skin',string>>;
   proportions?: Partial<Record<'shoulderWidth'|'waistWidth'|'hipWidth'|'headWidth'|'hemWidth',number>>;
 }
-interface GeometryOptions { polyBudget?: number; enableHairCards?: boolean; bodyDepth?: number; panelGapMm?: number; hemFlare?: number; seamOpening?: number }
+interface GeometryOptions { clothMotion?:number; enableClothSim?:boolean; polyBudget?: number; enableHairCards?: boolean; bodyDepth?: number; panelGapMm?: number; hemFlare?: number; seamOpening?: number }
 function material(name:string,color:THREE.ColorRepresentation,roughness:number,metalness=0){
   const m=new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide});
   m.name=name;
@@ -49,7 +49,7 @@ export function buildCharacter(analysis: Measurements,config: GeometryOptions = 
   const sclera=material('Sclera','#ede2cf',.36);
   const jade=material('Jade',new THREE.Color(trim.color).lerp(new THREE.Color('#529e84'),.46),.23);
   const fastener=material('Brushed metal','#bca873',.35,.63);
-  const {add}=characterRig(group,shoulder);
+  const {add}=characterRig(group,shoulder,undefined,config.enableClothSim===false?0:config.clothMotion??1);
   const chest=blend('spine','chest',1.12,1.35);
   const skirt: Influence=(x,y)=>{
     // The continuous inner skirt stays anchored to hips and never inherits toes.

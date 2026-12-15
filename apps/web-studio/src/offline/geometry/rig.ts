@@ -1,3 +1,4 @@
+import {movementClips} from './motion';
 import * as THREE from 'three';
 import type { Point } from './surfaces';
 
@@ -11,7 +12,7 @@ interface RigFit {
   shoulder:number; elbow:number; wrist:number; forearmX:number; handX:number;
   head:number; footX:number; sash:number;
 }
-export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit) {
+export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit,sway=1) {
   const bones: THREE.Bone[] = [];
   const ids = new Map<string,number>();
   const points = new Map<string,THREE.Vector3>();
@@ -67,16 +68,9 @@ export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit) 
     const values=angles.flatMap(angle=>new THREE.Quaternion().setFromAxisAngle(axis,angle).toArray());
     return new THREE.QuaternionKeyframeTrack(id+'.quaternion',angles.map((_,i)=>i*duration/(angles.length-1)),values);
   }
-  const walk = [];
-  for (const [side,sign] of [['L',1],['R',-1]] as const) {
-    for (const [name,amplitude] of [['thigh',.28],['upperarm',-.16],['cloth_skirt',.14],['cloth_hem',.045]] as const) {
-      const a=amplitude*sign;walk.push(track(name+'_'+side,[0,a,0,-a,0],1.4));
-    }
-    walk.push(track('calf_'+side,sign>0?[0,.04,.28,.14,0]:[0,.14,.28,.04,0],1.4));
-  }
   group.animations=[
     new THREE.AnimationClip('Idle_Breathing',3.2,[track('chest',[0,.015,0,-.009,0],3.2),track('head',[0,-.009,0,.005,0],3.2)]),
-    new THREE.AnimationClip('Walk_Cycle',1.4,walk),
+    ...movementClips(sway),
   ];
   function positionJoint(id:string,point:THREE.Vector3){
     const bone=bones[ids.get(id)!];
@@ -88,6 +82,25 @@ export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit) 
     group.updateMatrixWorld(true);
     const complete=new THREE.Skeleton(bones);
     for(const child of group.children)if(child instanceof THREE.SkinnedMesh)child.bind(complete,new THREE.Matrix4());
+    // Hanging sleeve extensions pivot at the cuff. Counter the arm chain
+    // in local space so the free ends keep hanging even during a climb.
+    for(const bone of bones.filter(b=>b.name.startsWith('drape_'))){
+      const side=bone.name.slice(-1);
+      for(const clip of group.animations){
+        const chain=['hips','spine','chest','upperarm_'+side,'forearm_'+side]
+          .map(n=>clip.tracks.find(t=>t.name===n+'.quaternion'));
+        if(!chain.every(Boolean))continue;
+        const times=chain[0]!.times,values:number[]=[];
+        for(let i=0;i<times.length;i++){
+          const q=new THREE.Quaternion();
+          for(const t of chain)q.multiply(new THREE.Quaternion().fromArray(t!.values,4*i));
+          const swing=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),
+            .15*sway*Math.sin(2*Math.PI*times[i]/clip.duration+(side==='L'?0:Math.PI)));
+          values.push(...q.invert().multiply(swing).toArray());
+        }
+        clip.tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',Array.from(times),values));
+      }
+    }
     const curl=bones.filter(b=>b.name.startsWith('digit_')).map(b=>{
       const angle=b.name.includes('thumb')?.32:b.name.endsWith('_1')?.94:.58;
       const axis=new THREE.Vector3().fromArray(b.userData.flexAxis??[1,0,0]).normalize();

@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.10 · Tam giác từng lớp vải và thử chuyển động
+
+[Checklist và số đo](docs/REPORT-v6-vigil-6510.md) · Chỉnh độc lập 9 nhóm vải trong Vigil Offline. Mở dòng thời gian để thử đi, chạy, leo trèo và ngồi xổm. Tripo4 giữ ở 81,26/100 tại 400K tam giác.
+
+![Điểm V6.5.10](docs/benchmarks/v6.5.10-scores.png)
+
 ## V6.5.9 · Bảo vệ màu và tách tay áo
 
 [Checklist và kết quả](docs/REPORT-v6-vigil-659.md). Tripo4 đạt 81,26/100. Màu chính diện tăng 1,45 điểm, màu phía sau giảm 0,47 điểm. Đã tách cẳng tay và dải quấn trên võ phục vàng, bổ sung tà sau ước lượng.

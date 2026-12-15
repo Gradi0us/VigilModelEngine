@@ -99,7 +99,15 @@ export function ThreeViewport() {
     const loadActive = (state: ReturnType<typeof useStudioStore.getState>) => {
       const model = state.models.find((m) => m.id === state.activeModelId);
       const url = model?.glbUrl ?? '';
-      if (!url || url === loadedUrl) return;
+      if (url === loadedUrl) return;
+      if (!url) {
+        ++loadSeq;
+        loadedUrl = '';
+        engine.clearModel();
+        viewportClock.clipName = '';
+        viewportClock.currentTime = viewportClock.duration = 0;
+        return;
+      }
       loadedUrl = url;
       const seq = ++loadSeq;
       state.setLoadedRuntime({ loading: true, error: null });
