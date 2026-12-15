@@ -38,6 +38,11 @@ for i in range(12):
     w=[.183,.221,.198,.207][j]
     tone=[(.6,.31,.2),(.26,.11,.065),(.77,.49,.34),(.42,.22,.14)][j]
     fabric=[(.045,.23,.38),(.59,.086,.058),(.18,.34,.17),(.35,.18,.44)][(j+kind)%4]
+    if '--variant64' in sys.argv:
+        # Reserve distinct proportions and colour combinations for regression tests.
+        w=[.201,.182,.216,.194][j]
+        fabric=[(.58,.45,.23),(.14,.12,.38),(.11,.34,.32),(.48,.12,.2)][(j+2*kind)%4]
+        tone=[(.22,.108,.071),(.67,.42,.29),(.46,.25,.145),(.81,.57,.38)][j]
     hair=(.038,.022,.016);dark=(.04,.055,.08);light=(.73,.66,.51)
     oval('head',tone,0,0,1.673,.093+j*.003,.106,.13)
     oval('hair',hair,0,.022,1.736,.103+j*.003,.105,.092)
@@ -60,9 +65,13 @@ for i in range(12):
             bpy.context.object.rotation_euler.y=-s*.28
         x=s*(w+.018)
         u=s*(w+.086+j*.012)
+        if '--variant64' in sys.argv:
+            u+=s*(.026-.012*j)+.017
+            if j in (0,3):
+                oval('side_lock',hair,s*.086,-.036,1.572,.033,.042,.14)
         e=(u+x)*.5
         loft('arm',tone,[(1.422,x,.05,.055),(1.19,e,.044,.051),(.966,u,.024,.028)])
-        loft('sleeve',fabric,[(1.487,x*.83,.022,.047),(1.422,x,.068,.079),(1.31,e*.96,.057,.063)]+
+        loft('sleeve',fabric,[(1.487,x*.83,.022,.047),(1.422,x,.068,.079),(1.31 if "--variant64" not in sys.argv else 1.345-.027*j,e*.96,.057,.063)]+
             ([(1.15,e,.058,.055),(.965 if j!=3 else .88,u,.035 if j!=3 else .061,.048)] if kind!=1 else []))
         oval('palm',tone,u,0,.927,.036,.024,.06)
         for k in range(4):

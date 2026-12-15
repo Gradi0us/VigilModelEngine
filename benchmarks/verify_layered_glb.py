@@ -23,7 +23,7 @@ def audit(source, output):
     assert all(o.find_armature() == arm for o in meshes)
     names={o.name for o in meshes}
     separates='trouser_L' in names
-    assert {'waist_sash','head_face'} <= names
+    assert 'head_face' in names and (separates or 'waist_sash' in names)
     if separates:
         assert {'trouser_R','jacket_torso','boot_L','boot_R'} <= names
         assert 'robe_inner_skirt' not in names
@@ -34,6 +34,14 @@ def audit(source, output):
         track.mute = True
     walk = next(t for t in tracks if "Walk_Cycle" in t.name)
     arm.animation_data.action = walk.strips[0].action
+    hands=[m for m in meshes if m.name.startswith('body_hand') or (m.data.shape_keys and m.data.shape_keys.key_blocks.get('GripVolume'))]
+    assert len(hands)==2
+    for m in hands:
+        if m.data.shape_keys:
+            anim=m.data.shape_keys.animation_data
+            for tr in anim.nla_tracks:tr.mute=True
+            anim.action=None
+            m.data.shape_keys.key_blocks[1].value=0
     spans = []
     for o in meshes:
         edges = np.array([e.vertices[:] for e in o.data.edges])
@@ -53,11 +61,19 @@ def audit(source, output):
     grip=next((t for t in tracks if 'Hand_Grip' in t.name),None)
     if grip:
         arm.animation_data.action=grip.strips[0].action
+        if getattr(grip.strips[0],'action_slot',None):
+            arm.animation_data.action_slot=grip.strips[0].action_slot
+        for m in hands:
+            if not m.data.shape_keys:continue
+            anim=m.data.shape_keys.animation_data
+            strip=next(tr for tr in anim.nla_tracks if 'Hand_Grip' in tr.name).strips[0]
+            anim.action=strip.action
+            if getattr(strip,'action_slot',None):anim.action_slot=strip.action_slot
         samples=[]
         for frame in range(int(grip.strips[0].frame_start),int(grip.strips[0].frame_end)+1,4):
             scene.frame_set(frame)
             graph=bpy.context.evaluated_depsgraph_get()
-            ratios=np.concatenate([lengths(obj.evaluated_get(graph).data)/np.maximum(rest,1e-6) for obj,lengths,rest in spans if obj.name.startswith('body_hand')])
+            ratios=np.concatenate([lengths(obj.evaluated_get(graph).data)/np.maximum(rest,1e-6) for obj,lengths,rest in spans if obj in hands])
             assert np.isfinite(ratios).all()
             samples.append([frame,float(ratios.max()),float(np.percentile(ratios,99)),int((ratios>2).sum())])
         report['grip']=samples
@@ -93,6 +109,10 @@ def audit(source, output):
     report["gapRangeMm"]=[min(gaps),max(gaps)] if gaps else None
     output.mkdir(parents=True,exist_ok=True)
     (output/"geometry.json").write_text(json.dumps(report,indent=2))
+    if "--metrics" in sys.argv:
+        print("QA",report["maxStretch"],report["overDouble"],report["belowLining"],flush=True)
+        assert report["overDouble"]==0 and not any(row[3] for row in report.get('grip',[]))
+        return
     print("QA",report["meshCount"],report["bones"],len(results),report["maxStretch"],report["overDouble"],flush=True)
     if "--geometry-only" in sys.argv:
         assert report["overDouble"] == 0

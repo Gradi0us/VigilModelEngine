@@ -1,5 +1,7 @@
 # Vigil Engine V6.4 · Khôi phục màu và giữ hình khi chuyển động
 
+Đã có [báo cáo V6.4](REPORT-v6-vigil-64.md) và [kế hoạch GPU V6.5](PLAN-v6-vigil-65.md). Giữ nguyên các chỉ tiêu ban đầu.
+
 15/12/2026 · Đề xuất dựa trên [kết quả V6.3](REPORT-v6-vigil-63.md). Các ngưỡng sau là điều kiện nghiệm thu đề xuất.
 
 ## Điều chỉnh ưu tiên · 15/12/2026

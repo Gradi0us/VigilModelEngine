@@ -1,3 +1,4 @@
+import {Vector3} from 'three';
 import {boundary,sampleRing} from './boundary';
 import {armProfile} from './anatomy';
 import {buildHand,type HandScans} from './hands';
@@ -32,9 +33,25 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
       const covered=gather==='dense'&&['wrapped','plain'].includes(b.spec?.details.cuffs??'');
       const hem=covered?undefined:boundary(a,f.axis,.254,measured.wrist-.046,t=>sampleRing(rings,t),hint==='upper'?.28:hint==='elbow'?measured.elbow:undefined);
       const split=hem?rings.findIndex(r=>r[0]>=hem):rings.length;
-      if(split<rings.length){
+      // A narrow bare arm without a prominent belt is less likely to
+      // reach behind bulky clothing. Move wrist, elbow and hand together.
+      if(hem&&hem<measured.elbow+.015&&!f.beltEvidence){
+        const correction=measured.reach*.72;
+        for(let i=0;i<rings.length;i++)rings[i][4]!+=correction*smooth(i/19);
+        measured.reach-=correction;
+        const mid=rings[23];
+        b.positionJoint(fore,new Vector3(mid[3]!,1-measured.elbow,mid[4]!).multiplyScalar(b.h));
+      }
+      // Pull the top cap underneath the torso instead of leaving a raised
+      // cylinder. Match its width continuously to the measured upper arm.
+      for(let i=0;i<9;i++){
+        const blend=1-smooth(i/9);
+        rings[i][3]!-=s*.012*blend;
+        rings[i][0]+=.005*blend;
+      }
+      if(split>1&&split<rings.length){
         const [y,r,z,x,d]=rings[split];
-        const rim:Section[]=[[y-.005,r+.003,z+.003,x,d],[y,r+.003,z+.003,x,d],[y,r-.0004,z-.0004,x,d]];
+        const rim:Section[]=[[y-.005,r+.0015,z+.0015,x,d],[y,r+.0015,z+.0015,x,d],[y,r-.0004,z-.0004,x,d]];
         tube('sleeve_'+suffix,[...rings.slice(0,split-1),...rim],ivory,flex,detail).userData.measuredArm=true;
         tube('body_forearm_'+suffix,rings.slice(split-1),b.skin,flex,detail);
       }else tube('sleeve_'+suffix,rings,ivory,flex,detail).userData.measuredArm=true;

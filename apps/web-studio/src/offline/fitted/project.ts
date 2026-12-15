@@ -148,6 +148,15 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         }
         if(cloth&&!f.style.trousers&&data[j*4]<32&&base[0]>150)return;
         if(cloth && relY<f.chin+.025 && Math.abs(relX)<.03)return;
+        // At a detected cuff keep the opposite side of the border out
+        // of the bilinear footprint, without assuming a fixed skin tone.
+        const splitArm=/^(body_forearm_|sleeve_)/.test(obj.name)&&parts.has('body_forearm_'+obj.name.slice(-1));
+        if(splitArm){
+          const src=4*j, dst=(v*width+u)*4;
+          for(let k=0;k<3;k++)rgba[dst+k]=clamp(Math.round(base[k]*(1-factor)+data[src+k]*factor),0,255);
+          painted[v*width+u]=1;covered++;
+          return;
+        }
         const ix=Math.floor(x),iy=Math.floor(y),dx=x-ix,dy=y-iy;
         const off=(iy*w+ix)*4, dst=(v*width+u)*4;
         for(let k=0;k<3;k++){

@@ -7,6 +7,9 @@ import {clamp,median,smooth} from './measure';
 export function sectionDepth(b:Builder){
   const {style}=b.f;
   if(!style.trousers)return;
+  // Detached, exposed forearms and no belt indicate a lighter top.
+  // Keep the depth prior of a fitted shirt rather than a padded jacket.
+  if(!b.f.beltEvidence&&b.group.children.filter(m=>m.name.startsWith('body_forearm_')).length===2)return;
   const widths=style.torso.slice(5,29).filter(w=>w>0);
   const width=median(widths,b.f.shoulder*.76);
   const extra=clamp((width-.066)*.38,.003,.018);

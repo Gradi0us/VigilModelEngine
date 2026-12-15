@@ -90,6 +90,6 @@ export function measure(a:CharacterAnalysis, portrait:Portrait|undefined,style:R
   };
   const centralGap=band(.92,.988).filter(row=>row.width>.14).length;
   return {style,axis,shift,silhouette,offset,headOffset,shoulder,elbow,cuff,hem,hair,forehead,lift,chin,faceHeight,
-    belt,waist,feet,centralGap,bodyHeight:1.8};
+    beltEvidence:score>=16,belt,waist,feet,centralGap,bodyHeight:1.8};
 }
 export type Fit=ReturnType<typeof measure>;

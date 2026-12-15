@@ -245,7 +245,7 @@ export interface EngineBackendDescriptor {
 
 export const ENGINE_BACKENDS: EngineBackendDescriptor[] = [
   {
-    id: 'vigil-offline', name: 'Vigil V6.3 Offline', badge: 'Alpha',
+    id: 'vigil-offline', name: 'Vigil V6.4 Offline', badge: 'Alpha',
     runsLocally: true, minVramGb: 0,
     descriptionVi: 'Dựng nhân vật cổ trang nhiều lớp ngay trên thiết bị.',
     descriptionEn: 'Build a layered character directly on this device.',

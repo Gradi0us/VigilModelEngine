@@ -88,6 +88,22 @@ def garment(image, used):
         relief = cv2.GaussianBlur(folds*strength, (0,0), radius)
         relief *= np.clip(fade / max(3, width*.08), 0, 1)
         delta = np.rint(np.clip(520*relief, -18, 18)).astype(np.int8)
+        # A relative shin-to-thigh slope is more stable than treating inverse
+        # depth as metres. Only estimate stance when both legs are separated.
+        rows = np.flatnonzero(mask.any(axis=1))
+        def band(t):
+            j = round(rows[0]+(rows[-1]-rows[0])*t)
+            ids = np.flatnonzero(mask[j])
+            if len(ids) < .025*h or np.ptp(ids) > .37*h:
+                return None
+            return float(np.median(depth[j,ids]))
+        levels = [band(t) for t in (.60,.64,.81,.86,.90)]
+        def separated(t):
+            row = round(rows[0]+(rows[-1]-rows[0])*t)
+            gaps = np.diff(np.flatnonzero(mask[row]))
+            return np.max(gaps, initial=0) > .008*h
+        if None not in levels and sum(map(separated, (.72,.81,.86,.9))) >= 2:
+            result["stance"] = float(np.median(levels[2:])-np.mean(levels[:2]))
         result["relief"] = base64.b64encode(delta.tobytes()).decode("ascii")
     return result
 

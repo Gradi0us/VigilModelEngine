@@ -60,6 +60,6 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   if(b.group.userData.grip?.passed===false)
     a.warnings.push('Tư thế gập ngón vượt ngưỡng biến dạng. Kiểm tra clip Hand_Grip trước khi dùng.');
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:b.group.userData.depthTrial?'6.4-depth-preview':'6.3',measurements,gapRows};
+  b.group.userData.fit={version:'6.4',measurements,gapRows};
   return b.group;
 }

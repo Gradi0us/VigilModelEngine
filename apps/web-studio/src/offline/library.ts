@@ -79,7 +79,7 @@ export function generateOffline(file: File, config: GenerationConfig, face?:File
     worker.terminate();
     try {
       const { triangles, vertices, boneCount, morphCount, clips } = data;
-      const asset: Asset = { meta: { id: jobId, name: config.name, backend: 'vigil-offline', sourceLabel: data.hasGemma ? 'Vigil V6.3 Gemma' : 'Vigil V6.3 Offline', createdAt: new Date().toISOString(), rigTier: boneCount===53?'offline-53':'offline-23', triangles, vertices, boneCount, morphCount, clips }, model: new Blob([data.binary], { type: 'model/gltf-binary' }), reference: file, config };
+      const asset: Asset = { meta: { id: jobId, name: config.name, backend: 'vigil-offline', sourceLabel: data.hasGemma ? 'Vigil V6.4 Gemma' : 'Vigil V6.4 Offline', createdAt: new Date().toISOString(), rigTier: boneCount===53?'offline-53':'offline-23', triangles, vertices, boneCount, morphCount, clips }, model: new Blob([data.binary], { type: 'model/gltf-binary' }), reference: file, config };
       await save(asset);
       emit({ status: 'completed', progress: 1, stageLabel: 'GLB', logs: data.warnings ?? [], resultModel: record(asset) });
     } catch (error) { fail(String(error)); }

@@ -1,5 +1,17 @@
 # Vigil Model Engine
 
+## Vigil Engine · V6.4 thử nghiệm
+
+[Đánh giá V6.4](docs/REPORT-v6-vigil-64.md) · [Số đo](docs/benchmarks/v6.4-runs.json) · [Kế hoạch V6.5 trên GPU](docs/PLAN-v6-vigil-65.md)
+
+**81,38/100** trên bốn nhân vật Tripo, tăng 1,45 điểm. Áo ngắn tay và thể tích lúc gập ngón cải thiện. Vùng tay và lưng còn giảm điểm hình học. Bản desktop chạy DA3 Mono Large trên CPU.
+
+![Vigil Engine V6.0 đến V6.4](docs/benchmarks/v6.4-scores.png)
+
+![Player trước và sau qua năm phiên bản](docs/benchmarks/v6.4-player.png)
+
+Player từ [iamlukethedev và cộng sự](https://github.com/iamlukethedev/gta-vi-caliber/blob/main/docs/ASSETS.md), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Đã chỉnh tư thế, render và tái dựng.
+
 [V6.4 · Thử nghiệm độ sâu desktop](docs/REPORT-v6-vigil-depth64.md) · DA3 Mono Large giảm 22% sai số độ sâu đầu vào trên 7 mẫu. Điểm GLB Player tăng 0,02.
 
 ![Vigil Engine · Độ sâu](docs/benchmarks/depth64.png)

@@ -42,4 +42,5 @@ def evaluate(stage):
     avg={k:mean(s[k] for s in rows.values()) for k in s if k!='views'}
     (root/stage/'comparison.json').write_text(json.dumps(dict(results=rows,average=avg),indent=2))
     print(stage,*(round(avg[k]*100,2) for k in ['index','surface','iou','color','head','hands','rear','frontColor','rearColor']),round(avg['seconds'],1),flush=True)
-for stage in sys.argv[1:]:evaluate(stage)
+if __name__=='__main__':
+    for stage in sys.argv[1:]:evaluate(stage)

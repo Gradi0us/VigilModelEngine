@@ -57,7 +57,7 @@ try{
     svg+='<circle cx="'+x(i)+'" cy="'+y(d[k])+'" fill="'+c+'" stroke="#101518" stroke-width="2" r="'+(j?6:8)+'"/>';
     if(!j){
       const end=i===data.length-1;
-      label(x(i)+(end?14:0),y(d[k])+(end?5:-16),fmt(d[k]),21,c,end?'start':'middle',true,700);
+      label(x(i)+(end?14:0),y(d[k])+(end?5:i===data.length-2?-38:-16),fmt(d[k]),21,c,end?'start':'middle',true,700);
     }
   });
  }
@@ -73,7 +73,7 @@ try{
  await screen(svg+'</svg>','v'+versions.at(-1)+'-scores');
  if(process.argv.includes('--renders')){
    const root='services/engine-api/workspace/exports/';
-   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F'];
+   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F','v6.4/stance'];
    const titles=['Tripo · Tham chiếu',...versions.map(v=>'V'+v)];
    assert.equal(dirs.length,titles.length);
    await p.setViewportSize({width:315*dirs.length,height:1080});

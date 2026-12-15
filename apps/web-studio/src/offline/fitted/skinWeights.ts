@@ -47,7 +47,19 @@ export function validateGrip(group:THREE.Group){
     const base=points.map((_,i)=>new THREE.Vector3().fromBufferAttribute(p,i));
     const edge=new Float64Array(index.count);
     for(let e=0;e<edge.length;e++)edge[e]=Math.max(1e-12,base[index.getX(e)].distanceToSquared(base[index.getX(e%3===2?e-2:e+1)]));
-    return {m,points,base,index,edge};
+    // Estimate the outward offset for ~3% volume compensation (dV = area * dx).
+    // Absolute volume uses a local origin for numerical stability.
+    const o=base[0],u=new THREE.Vector3(),v=u.clone(),cross=u.clone();
+    let volume=0,area=0;
+    for(let i=0;i<index.count;i+=3){
+      const a=base[index.getX(i)],b=base[index.getX(i+1)],c=base[index.getX(i+2)];
+      cross.crossVectors(u.subVectors(b,a),v.subVectors(c,a));
+      volume+=cross.dot(u.subVectors(a,o))/6;
+      area+=cross.length()*.5;
+    }
+    const radius=THREE.MathUtils.clamp(.032*volume/Math.max(area,1e-8),-.00016,.00016);
+    const delta=base.map((_,i)=>new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.normal,i).multiplyScalar(radius));
+    return {m,points,base,index,edge,delta};
   });
   const bones=clip.tracks.map(t=>group.getObjectByName(t.name.split('.')[0]) as THREE.Bone);
   const original=clip.tracks.map(t=>t.values.slice());
@@ -88,8 +100,9 @@ export function validateGrip(group:THREE.Group){
           if(overlap>.002){limitDigit(t.i);limitDigit(u.i);}
         }
       }
-      for(const {m,points,base,index,edge} of sampled){
-        for(let i=0;i<points.length;i++)m.applyBoneTransform(i,points[i].copy(base[i]));
+      for(const {m,points,base,index,edge,delta} of sampled){
+        for(let i=0;i<points.length;i++)
+          m.applyBoneTransform(i,points[i].copy(base[i]).addScaledVector(delta[i],Math.max(0,phase)));
         const ids=m.geometry.attributes.skinIndex,weights=m.geometry.attributes.skinWeight;
         for(let e=0;e<edge.length;e++){
           const a=index.getX(e),b=index.getX(e%3===2?e-2:e+1);
@@ -123,6 +136,16 @@ export function validateGrip(group:THREE.Group){
   for(const bone of bones)bone.quaternion.identity();
   group.updateMatrixWorld(true);
   const angles=clip.tracks.map(t=>2*Math.acos(Math.min(1,t.values[11])));
+  // Keep the rest pose and other clips unchanged. Export the correction as
+  // a standard glTF weights channel so Blender can replay the same test.
+  for(const {m,delta} of sampled){
+    const displacement=new THREE.Float32BufferAttribute(delta.flatMap(d=>d.toArray()),3);
+    displacement.name='GripVolume';
+    m.geometry.morphTargetsRelative=true;
+    m.geometry.morphAttributes.position=[displacement];
+    m.updateMorphTargets();
+    clip.tracks.push(new THREE.NumberKeyframeTrack(m.name+'.morphTargetInfluences',Array.from(clip.tracks[0].times),[0,0,1,1,0]));
+  }
   group.userData.grip={peakStretch:max,proximalAngle:angles[3],angles,tipProxyMm:penetration*1000,
     limited:factors.filter(x=>x<1).length,passed:max<1.92&&penetration<=.002};
 }
