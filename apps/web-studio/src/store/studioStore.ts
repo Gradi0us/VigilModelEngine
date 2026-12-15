@@ -359,11 +359,13 @@ export interface ReferenceInput {
 }
 
 interface ReferenceInputsState {
+  cuttingHD: boolean;
   inputs: Record<ReferenceSlot, ReferenceInput | null>;
   setInput: (slot: ReferenceSlot, file: File | null) => void;
 }
 
 export const useReferenceInputs = create<ReferenceInputsState>((set) => ({
+  cuttingHD:false,
   inputs: { front: null, back: null, left: null, face: null },
   setInput: (slot, file) =>
     set((s) => {

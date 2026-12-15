@@ -162,7 +162,7 @@ self.onmessage=async({data:{file,matte}})=>{
     let clear=0;
     for(let i=3;i<p.length;i+=4)if(p[i]<100)clear++;
     let method='alpha';
-    if(clear<.035*w*h && matte?.method==='BiRefNet-lite' && typeof matte.png==='string' && matte.png.length<280000){
+    if(clear<.035*w*h && matte?.method==='BiRefNet-lite' && typeof matte.png==='string' && matte.png.length<6000000){
       const bytes=Uint8Array.from(atob(matte.png),c=>c.charCodeAt(0));
       const header=new DataView(bytes.buffer);
       if(header.getUint32(0)!==0x89504e47||header.getUint32(16)>2048||header.getUint32(20)>2048)throw Error('Invalid matte');

@@ -1,3 +1,4 @@
+import {continuousHead} from './fitted/continuousHead';
 import * as THREE from 'three';
 import {addRegalia,type DetailSpec} from './regalia';
 import type {portraitMesh} from './face';
@@ -62,25 +63,11 @@ export function buildCharacter(analysis: Measurements,config: GeometryOptions = 
     add(name,ellipsoid(center,scale,half),mat,w);
 
   tube('body_torso',[[.83,hip*.83,.093],[.925,hip*.94,.104],[1.075,waist*.92,.093],[1.24,shoulder*.83,.107],[1.34,shoulder*.94,.108],[1.395,shoulder*.9,.097],[1.453,.061,.063]],skin,chest);
-  tube('neck',[[1.405,.067,.065],[1.475,.052,.051],[1.545,.055,.057]],skin,blend('neck','head',1.47,1.55));
+  if(!portrait)tube('neck',[[1.405,.067,.065],[1.475,.052,.051],[1.545,.055,.057]],skin,blend('neck','head',1.47,1.55));
   const head=rigid('head');
   for(const side of [-1,1]) oval('ear_'+(side>0?'L':'R'),[side*skull,1.603,.001],[.012,.022,.013],skin,head);
   if(portrait){
-    const face=add('head_face',portrait.geometry,portrait.material,head);
-    face.userData.scan=portrait.info;
-    const rearSkin=portrait.material.clone();
-    rearSkin.name='Portrait contour';
-    rearSkin.map=null;
-    rearSkin.emissiveMap=null;
-    rearSkin.emissiveIntensity=0;
-    rearSkin.vertexColors=true;
-    const colors=portrait.rear.getAttribute('color');
-    for(let i=0;i<colors.count;i++){
-      const c=new THREE.Color().fromBufferAttribute(colors,i);
-      c.lerp(skin.color,THREE.MathUtils.smoothstep(i/portrait.rimCount,0,4));
-      colors.setXYZ(i,c.r,c.g,c.b);
-    }
-    add('head_rear',portrait.rear,rearSkin,head);
+    continuousHead({skin,h:1.8,piece:add,f:{chin:1-1.5/1.8,headOffset:0,offset:0,faceHeight:.1}},portrait);
   } else {
     const face=add('head_face',loft([[1.50,.022,.038,0,.021],[1.521,skull*.65,.061,0,.015],[1.558,skull*.87,.078,0,.011],[1.61,skull,.087],[1.659,skull*.99,.095,0,-.006],[1.706,skull*.82,.081,0,-.01],[1.741,skull*.36,.045,0,-.012],[1.748,.004,.009]],detail),skin,rigid('head'));
     // The texture projector can align the visible face independently of the hair and neck.

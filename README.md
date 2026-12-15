@@ -1,5 +1,13 @@
 # Vigil Model Engine
 
+### V6.5.15 · Vẽ lại da và nối liền cằm với cổ
+
+- [x] Dựng liền mặt, hàm, gáy và cổ. Vẽ nền da cùng chân mày theo mốc khuôn mặt.
+- [x] Tách HD hàng loạt cho ảnh cơ thể, đổi trước/sau và thử clip ngay trong khung 3D.
+- [Báo cáo, giới hạn và cách thử](docs/REPORT-v6-vigil-6515.md)
+
+![Vigil Engine · Số cạnh hở ở vùng mặt](docs/benchmarks/v6.5.15-head.png)
+
 ### V6.5.14 · Bản vá dáng dang tay
 
 - [x] Kiểm tra bề ngang đầu, tay và thân dưới trước khi loại ảnh toàn thân rộng. Đo mặt cắt chéo ống tay loe và vị trí cổ tay từng bên.

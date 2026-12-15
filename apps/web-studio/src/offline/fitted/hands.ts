@@ -183,6 +183,26 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
       tint.set([1,.986-.124*warmth,.983-.105*warmth],i*3);
     }
     g.setAttribute('color',new THREE.BufferAttribute(tint,3));surface.vertexColors=true;
+    // Tint the untextured palm to the observed lower forearm when exposed.
+    const arm=b.group.getObjectByName('body_forearm_'+side);
+    if(arm instanceof THREE.Mesh){
+      const samples:number[][]=[[],[],[]],p=arm.geometry.attributes.position;
+      const base=skin.color.clone().convertLinearToSRGB().toArray();
+      for(let i=0;i<p.count;i++){
+        const t=1-p.getY(i)/h;
+        if(t<wrist-.052||t>wrist-.004)continue;
+        const x=Math.round(b.f.axis+p.getX(i)*a.bounds.h/h);
+        const y=Math.round(a.bounds.y+t*a.bounds.h),j=y*a.image.width+x;
+        const d=a.image.data;
+        if(!a.mask[j]||base.some((v,k)=>Math.abs(v*255-d[j*4+k])>68))continue;
+        for(let k=0;k<3;k++)samples[k].push(d[j*4+k]);
+      }
+      if(samples[0].length>8){
+        const rgb=samples.map(v=>v.sort((a,b)=>a-b)[v.length>>1]/255);
+        surface.color.setRGB(rgb[0],rgb[1],rgb[2],THREE.SRGBColorSpace);
+        surface.emissive.copy(surface.color);
+      }
+    }
   }
   const palm=piece('body_hand_'+side,g,surface,(x,y,z)=>{
     const q=local(x,y,z);

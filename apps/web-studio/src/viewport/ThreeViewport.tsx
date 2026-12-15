@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Box, Grid3x3, Layers, Scan, ScanFace, Upload } from 'lucide-react';
+import { Box, Grid3x3, Layers, Scan, ScanFace, Upload, Play, Pause, RotateCcw } from 'lucide-react';
 import type { CameraPresetId, ShadingMode } from '@vigil/model-schema';
 import { registerViewportEngine, useStudioStore, viewportClock } from '../store/studioStore';
 import { ModelViewportEngine } from './ModelViewportEngine';
@@ -18,7 +18,7 @@ const CAMERA_PRESETS: { id: CameraPresetId; label: string }[] = [
 
 const SHADING_MODES: { id: ShadingMode; en: string; vi: string }[] = [
   { id: 'pbr', en: 'PBR', vi: 'PBR' },
-  { id: 'albedo', en: 'Albedo', vi: 'Albedo' },
+  { id: 'albedo', en: 'Source color', vi: 'Màu gốc' },
   { id: 'part-id', en: 'Part-ID', vi: 'Phân vùng' },
   { id:'provenance', en:'Inferred (orange)', vi:'Suy đoán (cam)' },
   { id: 'weight-heatmap', en: 'Weights', vi: 'Weights' },
@@ -26,6 +26,44 @@ const SHADING_MODES: { id: ShadingMode; en: string; vi: string }[] = [
   { id: 'clay', en: 'Clay', vi: 'Đất sét' },
   { id: 'uv', en: 'UV', vi: 'UV' },
 ];
+
+function MotionPreview(){
+  const clips=useStudioStore(s=>s.loadedRuntime.clips);
+  const active=useStudioStore(s=>s.activeClip);
+  const playing=useStudioStore(s=>s.isPlaying);
+  const pose=useStudioStore(s=>s.canonicalPose);
+  const speed=useStudioStore(s=>s.playbackSpeed);
+  const vi=useStudioStore(s=>s.uiLang==='vi');
+  const loading=useStudioStore(s=>s.loadedRuntime.loading);
+  if(loading||!clips.length)return null;
+  const names:Record<string,string>=vi?
+    {Idle_Breathing:'Đứng nghỉ',Walk_Cycle:'Đi bộ',Run_Cycle:'Chạy',Climb_Cycle:'Leo trèo',Squat_Test:'Ngồi xổm',Jump_Cycle:'Nhảy',Hand_Grip:'Nắm tay'}:
+    {Idle_Breathing:'Idle',Walk_Cycle:'Walk',Run_Cycle:'Run',Climb_Cycle:'Climb',Squat_Test:'Squat',Jump_Cycle:'Jump',Hand_Grip:'Grip'};
+  const start=(name:string,restart=false)=>{
+    const st=useStudioStore.getState();
+    if(pose!=='rest')st.setCanonicalPose('rest');
+    if(speed<=0)st.setPlaybackSpeed(1);
+    st.setActiveClip(name);
+    if(restart)st.triggerSeek(0);
+    st.setPlaying(true);
+  };
+  const running=playing&&pose==='rest'&&speed>0;
+  const style='shrink-0 rounded px-2 py-1.5 hover:bg-white/10';
+  return <div role="group" aria-label={vi?'Xem thử hành động':'Motion preview'}
+    className="absolute bottom-3 left-1/2 z-20 flex max-w-[96%] -translate-x-1/2 items-center gap-1 overflow-x-auto whitespace-nowrap rounded-lg border border-white/10 bg-[#121518]/95 p-1 text-xs text-[#DDE5E6]">
+    <button type="button" className={style+' text-[#62d6c2]'} aria-label={running?(vi?'Tạm dừng':'Pause'):(vi?'Phát':'Play')}
+      onClick={()=>running?useStudioStore.getState().setPlaying(false):start(active||clips[0].name)}>
+      {running?<Pause size={15}/>:<Play size={15}/>}</button>
+    <button type="button" className={style} aria-label={vi?'Phát lại':'Replay'} onClick={()=>start(active||clips[0].name,true)}><RotateCcw size={14}/></button>
+    {clips.map(({name})=><button type="button" key={name} data-motion={name}
+      aria-pressed={active===name&&pose==='rest'} className={style+' aria-pressed:bg-[#153936] aria-pressed:text-[#62d6c2]'}
+      onClick={()=>start(name,active===name)}>{names[name]??name}</button>)}
+    <select className="bg-[#1b2328] p-1" aria-label={vi?'Tốc độ xem thử':'Preview speed'} value={speed}
+      onChange={e=>useStudioStore.getState().setPlaybackSpeed(Number(e.target.value))}>
+      {[...new Set([.25,.5,1,1.5,2,speed])].sort((a,b)=>a-b).map(v=><option key={v} value={v}>{v}×</option>)}
+    </select>
+  </div>;
+}
 
 export function ThreeViewport() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -228,6 +266,7 @@ export function ThreeViewport() {
       />
 
       {showCompare && <CompareOverlay />}
+      {!brushEnabled&&!showCompare&&<MotionPreview/>}
 
       {brushEnabled && (
         <div className="pointer-events-none absolute bottom-3 left-3 z-20 rounded border border-[#3DC2AE]/40 bg-[#121518]/90 px-2.5 py-1 text-[11px] text-[#3DC2AE]">

@@ -86,7 +86,8 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
       }
     }
     progress(0.35, 'V6.5 · Tách lớp & dựng hình mặt sau');
-    const fitted=fullFigure(analysis);
+    const fitted=fullFigure(analysis,portrait);
+    if(!fitted)analysis.warnings.push('Thiếu dấu hiệu toàn thân. Đã dùng dáng ước lượng, hãy kiểm tra tỉ lệ tay chân.');
     if(fitted)progress(.38,'Quét ngón tay và các lớp trang phục');
     const hands=fitted?await scanHands(data.file,data.scanUrl,analysis).catch(()=>{
       analysis.warnings.push('Không quét được bàn tay. Dùng dáng ngón tay ước lượng.');

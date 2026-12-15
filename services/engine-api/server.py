@@ -48,6 +48,8 @@ for _d in (JOBS_DIR, OUTPUTS_DIR, EXPORTS_DIR, RETOPO_DIR, DELIGHT_DIR):
 MAX_BODY_BYTES = 64 * 1024 * 1024
 MAX_LOG_LINES = 400
 GEMMA_LOCK = threading.Lock()
+MATTE_LOCK = threading.Lock()
+_MATTE_SESSION = None
 EXPORT_TIMEOUT_S = 600
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MIME = {
@@ -584,6 +586,8 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
                 return self._gemma_details(review=True)
             if path == "/api/vigil/profile":
                 return self._gemma_details(vigil=True)
+            if path == "/api/vigil/matte":
+                return self._matte_only()
             if path == "/api/gemma/details":
                 return self._gemma_details()
             if path == "/api/generate":
@@ -610,6 +614,40 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
             return self._error(500, f"{type(exc).__name__}: {exc}")
+
+    def _matte_only(self):
+        global _MATTE_SESSION
+        origin = urlparse(self.headers.get("Origin", ""))
+        if origin.hostname not in {"localhost", "127.0.0.1", "::1", "tauri.localhost"}:
+            return self._error(403, "Local Studio only")
+        length = int(self.headers.get("Content-Length") or 0)
+        if not 0 < length <= 24*1024*1024:
+            return self._error(400, "Image must be under 24 MB")
+        raw = self.rfile.read(length)
+        with MATTE_LOCK:
+            import cv2
+            import numpy as np
+            analysis_dir = str(ENGINE_DIR / "pipeline" / "analysis")
+            if analysis_dir not in sys.path:
+                sys.path.insert(0, analysis_dir)
+            import person_matte
+            image = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+            if image is None:
+                return self._error(400, "Invalid image")
+            h, w = image.shape[:2]
+            scale = min(1, 1536/max(h, w))
+            if scale < 1:
+                image = cv2.resize(image, (max(1, round(w*scale)), max(1, round(h*scale))), interpolation=cv2.INTER_AREA)
+            if _MATTE_SESSION is None:
+                _MATTE_SESSION = person_matte.session()
+            if _MATTE_SESSION is None:
+                return self._error(503, "BiRefNet unavailable")
+            mask = person_matte.infer(image, _MATTE_SESSION)
+            ok, png = cv2.imencode(".png", mask)
+            if not ok:
+                return self._error(500, "Mask encoding failed")
+            import base64
+            return self._json(200, {"method":"BiRefNet-lite", "png":base64.b64encode(png).decode("ascii")})
 
     def _gemma_details(self, review=False, vigil=False):
         origin = urlparse(self.headers.get("Origin", ""))

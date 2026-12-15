@@ -31,7 +31,7 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
   const jaw=f.chin;
   const throat=Math.min(neckBase-.005,jaw+.023);
   const radius=clamp(f.faceHeight*.30,.019,.026);
-  tube('neck',[
+  if(!b.group.getObjectByName('head_face')?.userData.continuousHead)tube('neck',[
     [neckTop,radius,.026,x,-.012],
     [mix(neckTop,jaw,.72),radius*.95,.024,x,-.011],
     [jaw,radius*.94,.023,x,-.010],

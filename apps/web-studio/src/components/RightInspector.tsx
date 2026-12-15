@@ -223,6 +223,7 @@ function GenerateTab() {
   const update = useStudioStore((s) => s.updateGenerationConfig);
   const apiOnline = useStudioStore((s) => s.apiHealth.online);
   const job = useStudioStore((s) => s.activeJob);
+  const cuttingHD=useReferenceInputs(s=>s.cuttingHD);
   const front = useReferenceInputs((s) => s.inputs.front);
   const [gemma,setGemma]=useState<boolean|File>(false);
   const portrait = useReferenceInputs((s) => s.inputs.face);
@@ -274,7 +275,7 @@ function GenerateTab() {
       <Section title={t('Cấu hình', 'Configuration')}>
         <div className="space-y-2">
           {offline && <>
-            <Toggle label="V6.5.14 · Desktop HQ (Multi-GPU)" checked={!!gemma} onChange={setGemma} />
+            <Toggle label="V6.5.15 · Desktop HQ (Multi-GPU)" checked={!!gemma} onChange={setGemma} />
             {gemma && <div className="space-y-1 text-[11px] text-[#9BA3AA]">
               <p>{t('V6.5: Gemma, YOLO26, DA3/DA2 đa GPU, Real-PLKSR và tự kiểm chứng họa tiết mặt sau. Nạp JSON để dùng lại.', 'V6.5: Local Gemma, YOLO26, multi-GPU DA3/DA2, Real-PLKSR and self-validated rear pattern recovery. Import JSON to reuse a scan.')}</p>
               <input type="file" accept=".json" aria-label="Gemma JSON" className="w-full" onChange={e=>setGemma(e.target.files?.[0]??true)} />
@@ -352,7 +353,7 @@ function GenerateTab() {
       <div className="p-3">
         <button
           type="button"
-          disabled={busy || !front || (!apiOnline && config.backend !== 'vigil-offline')}
+          disabled={busy || (offline&&cuttingHD) || !front || (!apiOnline && config.backend !== 'vigil-offline')}
           onClick={() => void runGeneration(offline && gemma)}
           className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#3DC2AE] text-[13px] font-semibold text-[#0B0D0F] hover:bg-[#32B09D] disabled:cursor-not-allowed disabled:opacity-40"
         >

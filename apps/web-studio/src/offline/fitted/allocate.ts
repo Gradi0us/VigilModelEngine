@@ -43,7 +43,7 @@ function refine(mesh:THREE.Mesh,goal:number){
         if(na.dot(nb)>.35){
           const delta=na.multiplyScalar(-na.dot(ab)).addScaledVector(nb,nb.dot(ab)).multiplyScalar(.125);
           delta.clampLength(0,head?.0015:.0009);
-          if(head){delta.x=0;delta.y=0;}
+          if(head&&!mesh.userData.continuousHead){delta.x=0;delta.y=0;}
           pos[3*mid]+=delta.x;pos[3*mid+1]+=delta.y;pos[3*mid+2]+=delta.z;
         }
       }

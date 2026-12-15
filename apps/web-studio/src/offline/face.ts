@@ -171,43 +171,9 @@ export function portraitMesh(scan:Scan) {
   map.generateMipmaps=true;
   map.needsUpdate=true;
   const material=new THREE.MeshStandardMaterial({name:'Portrait',map,roughness:.86,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.45,side:THREE.DoubleSide});
-  // Continue the measured contour towards the occiput. Do not project eyes onto the back.
-  const back:THREE.Vector3[]=[], faces:number[]=[];
-  const count=rim.length;
-  for(let j=0;j<12;j++){
-    const t=j/12, angle=t*Math.PI/2;
-    for(let i=0;i<count;i++){
-      const a=points[rim[i]], k=j*count+i, next=j*count+(i+1)%count;
-      const y=a.y-1.6;
-      back.push(new THREE.Vector3(a.x*Math.cos(angle)*(1+.12*Math.sin(2*angle)),
-        1.6+y*Math.cos(angle)+.035*Math.sin(2*angle)*Math.max(0,y/.08),
-        a.z*(1-Math.sin(angle))-.092*Math.sin(angle)));
-      if(j<11) faces.push(k,next,k+count,next,next+count,k+count);
-      else faces.push(k,next,12*count);
-    }
-  }
-  back.push(new THREE.Vector3(0,1.6,-.092));
-  const rear=new THREE.BufferGeometry().setFromPoints(back);
-  rear.setIndex(faces);
-  rear.computeVertexNormals();
-  // Smooth the jaw seam while retaining separate UVs for unseen surfaces.
-  const normals=geometry.getAttribute('normal'), backNormals=rear.getAttribute('normal');
-  const colors=new Float32Array(back.length*3);
-  rim.forEach((id,i)=>{
-    const normal=new THREE.Vector3().fromBufferAttribute(normals,id)
-      .add(new THREE.Vector3().fromBufferAttribute(backNormals,i)).normalize();
-    normals.setXYZ(id,normal.x,normal.y,normal.z);
-    backNormals.setXYZ(i,normal.x,normal.y,normal.z);
-    const x=THREE.MathUtils.clamp(Math.floor(n*uv[2*id]),0,n-1);
-    const y=THREE.MathUtils.clamp(Math.floor(n*uv[2*id+1]),0,n-1);
-    const k=4*(y*n+x);
-    const edge=new THREE.Color().setRGB(texels[k]/255,texels[k+1]/255,texels[k+2]/255,THREE.SRGBColorSpace);
-    for(let row=0;row<12;row++)edge.toArray(colors,3*(i+row*count));
-  });
-  rear.setAttribute('color',new THREE.BufferAttribute(colors,3));
   const widthPx=Math.round((p[454].x-p[234].x)*scan.span);
   const heightPx=Math.round((p[152].y-p[10].y)*scan.span);
   const hairline=[...rim.slice(28),...rim.slice(0,9)].map(i=>points[i]);
   const source={y:(scan.top+scan.span*p[10].y)/scan.sourceHeight,h:(p[152].y-p[10].y)*scan.span/scan.sourceHeight};
-  return {geometry,rear,material,skull,hairline,rimCount:count,source,info:{restored:!!scan.restored,mirrored,source:scan.closeUp?'portrait':'front',method:'face-landmarker',landmarks:p.length,widthPx,heightPx}};
+  return {geometry,material,skull,hairline,rim,source,info:{restored:!!scan.restored,mirrored,source:scan.closeUp?'portrait':'front',method:'face-landmarker',landmarks:p.length,widthPx,heightPx}};
 }

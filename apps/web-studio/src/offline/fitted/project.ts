@@ -201,7 +201,7 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         let factor=1-smooth((dz-.003)/.006);
         if(hair && (data[j*4]+data[j*4+1]+data[j*4+2])/3>110) return;
         if(backHead)factor*=.38;
-        if(boot&&!f.style.trousers)factor*=.38;
+        if(boot&&!f.style.trousers)factor*=.94;
         if(obj.name.startsWith('body_hand'))factor*=.58;
         if(cloth&&f.style.sleeve==='flared'&&relY>.453&&relY<.554&&
           Math.abs(Math.abs(relX)-f.style.handX)<.042){
@@ -440,7 +440,7 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
     }
     m.emissiveMap=map;m.emissive.set(0xffffff);
     const layered=parts.has('robe_apron')&&/^(outer_robe_panel_|robe_|jacket_front_|collar_|shoulder_vest_|sleeve_drape_|jacket_tail)/.test(obj.name);
-    m.emissiveIntensity=layered ? .105 : cloth ? .32 : boot ? .28 : .21;
+    m.emissiveIntensity=cloth||boot ? .16 : .19;
     if(layered){
       m.name=obj.name+' · '+m.name;
       m.roughness=clamp(m.roughness+(/lining|inner/.test(obj.name)?.08:-.04),.34,.94);

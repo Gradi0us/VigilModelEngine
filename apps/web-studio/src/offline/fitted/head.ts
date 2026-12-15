@@ -1,3 +1,4 @@
+import {continuousHead} from './continuousHead';
 import * as THREE from 'three';
 import {type Builder,tau} from './builder';
 import {mix,smooth,type Portrait} from './measure';
@@ -17,15 +18,14 @@ export function fittedHead(b:Builder,scan:Portrait){
   function raise(y:number){
     return h*f.lift*smooth((f.forehead+.21*f.faceHeight-(1-y/h))/(.21*f.faceHeight));
   }
-  const face=piece('head_face',scan.geometry.applyMatrix4(transform),scan.material,head,false);
-  face.userData.scan=scan.info;
+  scan.geometry.applyMatrix4(transform);
   // Regularized relief on the actual landmark graph. Respect the depth
   // discontinuities of the eyelids and lips; never slide landmarks in XY.
-  const landmarks=face.geometry.attributes.position;
+  const landmarks=scan.geometry.attributes.position;
   const span=Math.abs(landmarks.getX(468)-landmarks.getX(469));
   const confidence=smooth((scan.info.widthPx-22)/76)*(scan.info.mirrored?.65:1);
   const unit=Math.min(.0045,span*.065)*(.38+.62*confidence);
-  const index=face.geometry.index!;
+  const index=scan.geometry.index!;
   const links=Array.from({length:landmarks.count},()=>new Set<number>());
   for(let i=0;i<index.count;i++){
     const a=index.getX(i),c=index.getX(i-i%3+(i+1)%3);
@@ -55,9 +55,13 @@ export function fittedHead(b:Builder,scan:Portrait){
     });
   }
   for(let i=0;i<dz.length;i++)landmarks.setZ(i,landmarks.getZ(i)+dz[i]*unit);
+  if(f.lift>0)for(let i=0;i<landmarks.count;i++)landmarks.setY(i,landmarks.getY(i)+raise(landmarks.getY(i)));
+  const face=continuousHead(b,scan);
   face.userData.relief={confidence,anchors:anchors.size,maxMm:Math.max(...dz)*unit*1000};
-  scan.material.emissiveIntensity=.44-.12*confidence;
-  face.geometry.computeVertexNormals();
+  scan.material.emissiveIntensity=.19;
+  skin.emissive.copy(skin.color);
+  skin.emissiveIntensity=scan.material.emissiveIntensity;
+  skin.roughness=scan.material.roughness;
   for(const [center,key] of [[468,'eyeLeft'],[469,'eyeRight']] as const){
     if(b.spec?.details[key]==='closed')continue;
     const v=new THREE.Vector3().fromBufferAttribute(landmarks,center);
@@ -65,16 +69,6 @@ export function fittedHead(b:Builder,scan:Portrait){
     const geo=new THREE.SphereGeometry(r,18,12).translate(v.x,v.y,v.z-r-.001);
     piece('eye_core_'+key,geo,skin,head,false);
   }
-  const rear=scan.rear.applyMatrix4(transform);
-  if(f.lift>0){
-    for(const g of [rear,face.geometry]){
-      const p=g.getAttribute('position');
-      for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+raise(p.getY(i)));
-      g.computeVertexNormals();
-    }
-  }
-  rear.deleteAttribute('color');
-  piece('head_rear',rear,skin,head,false);
   const rim=new THREE.CatmullRomCurve3(scan.hairline.map(q=>{
     const pt=q.clone().applyMatrix4(transform);
     pt.y+=raise(pt.y);return pt;

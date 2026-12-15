@@ -1,4 +1,4 @@
-import {PersonCutout} from './PersonCutout';
+import {PersonCutout,BatchCutout} from './PersonCutout';
 import { removeOffline } from '../offline/library';
 import { toast } from 'sonner';
 import { useState, type ReactNode } from 'react';
@@ -22,8 +22,10 @@ function Dropzone({ slot, label, large }: { slot: ReferenceSlot; label: string; 
   const setInput = useReferenceInputs((s) => s.setInput);
   const [dragOver, setDragOver] = useState(false);
 
-  const accept = (file: File | undefined) => {
-    if (file && file.type.startsWith('image/')) setInput(slot, file);
+  const accept = (list: FileList | null) => {
+    const files=Array.from(list??[]).filter(f=>f.type.startsWith('image/'));
+    const order:ReferenceSlot[]=slot==='front'?['front','back','left','face']:[slot];
+    files.slice(0,order.length).forEach((f,i)=>setInput(order[i],f));
   };
 
   return (
@@ -36,7 +38,7 @@ function Dropzone({ slot, label, large }: { slot: ReferenceSlot; label: string; 
       onDrop={(e) => {
         e.preventDefault();
         setDragOver(false);
-        accept(e.dataTransfer.files[0]);
+        accept(e.dataTransfer.files);
       }}
       className={`group relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border border-dashed bg-[#171B1F] text-center transition-colors ${
         large ? 'h-[132px]' : 'h-[76px]'
@@ -70,9 +72,10 @@ function Dropzone({ slot, label, large }: { slot: ReferenceSlot; label: string; 
       <input
         type="file"
         accept="image/*"
+        multiple={slot==='front'}
         className="hidden"
         onChange={(e) => {
-          accept(e.target.files?.[0]);
+          accept(e.target.files);
           e.target.value = '';
         }}
       />
@@ -127,6 +130,13 @@ export function LeftAssetPanel() {
   const setActiveModel = useStudioStore((s) => s.setActiveModel);
   const removeModel = useStudioStore((s) => s.removeModel);
   const frontInput = useReferenceInputs((s) => s.inputs.front);
+  const backInput=useReferenceInputs(s=>s.inputs.back);
+  const swap=()=>{
+    if(!frontInput||!backInput)return;
+    const {setInput}=useReferenceInputs.getState();
+    setInput('front',backInput.file);
+    setInput('back',frontInput.file);
+  };
   const [study,setStudy]=useState<{source:File;back:string;side:string;notes:string[]}>();
   const [synthBusy, setSynthBusy] = useState(false);
 
@@ -183,7 +193,18 @@ export function LeftAssetPanel() {
         <section>
           <SectionHeader>{t('Ảnh tham chiếu', 'Reference Images')}</SectionHeader>
           <Dropzone slot="front" label={t('Mặt trước (chính)', 'Front (main)')} large />
+          <p className="mt-1 text-[11px] text-[#9BA3AA]">{t('Chọn cùng lúc theo thứ tự Trước, Sau, Trái, Mặt.','Select together in order: Front, Back, Left, Face.')}</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            <Dropzone slot="back" label={t('Sau', 'Back')} />
+            <Dropzone slot="left" label={t('Trái', 'Left')} />
+            <Dropzone slot="face" label={t('Mặt', 'Face')} />
+          </div>
+          {frontInput&&backInput&&<button type="button" className="mt-2 text-xs text-[#62d6c2] hover:underline" onClick={swap}>
+            {t('Đổi vị trí trước ↔ sau','Swap front ↔ back')}</button>}
+          <BatchCutout />
           <PersonCutout />
+          <PersonCutout slot="back" />
+          <PersonCutout slot="left" />
           {frontInput && (
             <button
               type="button"
@@ -202,13 +223,6 @@ export function LeftAssetPanel() {
             <p>{t('Ảnh thật bên dưới được giữ nguyên. Họa tiết được dựng trên UV.','Real references below stay unchanged. Patterns are built in UV space.')}</p>
             {study.notes.slice(0,-1).map((note,i)=><p key={i}>{note}</p>)}
           </details>}
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            <Dropzone slot="back" label={t('Sau', 'Back')} />
-            <Dropzone slot="left" label={t('Trái', 'Left')} />
-            <Dropzone slot="face" label={t('Mặt', 'Face')} />
-          </div>
-          <PersonCutout slot="back" />
-          <PersonCutout slot="left" />
         </section>
 
         <section>

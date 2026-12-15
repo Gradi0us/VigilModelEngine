@@ -36,7 +36,7 @@ export function facialMotion(group:T.Group){
       brow[3*i+1]=.00135*Math.exp(-((v-.61)**2/.043+u*u/.26));
     }
     const lower=1-smooth(y,mouth.y-width*.13,mouth.y+width*.02);
-    const w=lower*(1-smooth(Math.abs(x-mouth.x)/width,.35,.97))*smooth(z,chin.z-.015,chin.z+.004);
+    const w=lower*smooth(y,chin.y-.026,chin.y)*(1-smooth(Math.abs(x-mouth.x)/width,.35,.97))*smooth(z,chin.z-.015,chin.z+.004);
     const corner=Math.exp(-((Math.abs(x-mouth.x)/width-.45)**2/.028+((y-mouth.y)/width)**2/.048));
     lips[3*i+1]=.0023*corner*smooth(z,mouth.z-.022,mouth.z);
     jaw[3*i+1]=-.0036*w;

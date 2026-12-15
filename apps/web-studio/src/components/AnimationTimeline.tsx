@@ -213,7 +213,7 @@ export function AnimationTimeline() {
         </span>
         {clips.length>0&&<select aria-label={t('Thử chuyển động','Test motion')}
           className="ml-2 min-w-0 max-w-40 rounded border border-white/10 bg-[#191F21] px-2 py-1 text-xs text-[#3DC2AE]"
-          value={activeClip} onChange={e=>{selectClip(e.target.value);setPlaying(true);}}>
+          value={activeClip} onChange={e=>{useStudioStore.getState().setCanonicalPose('rest');selectClip(e.target.value);setPlaying(true);}}>
           {clips.map(c=><option key={c.name} value={c.name}>{labels[c.name]??c.name}</option>)}
         </select>}
 

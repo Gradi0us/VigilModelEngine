@@ -5,10 +5,15 @@ import {mix,smooth,median} from './measure';
 
 // A horizontal span at the hands is not a torso width. For broader masks
 // require a compact head, sustained arm span and a narrower lower body.
-export function fullFigure({bounds:b,image,mask}:CharacterAnalysis){
-  if(b.h<=120)return false;
-  if(b.w/b.h<.66)return true;
-  if(b.w/b.h>1.16)return false;
+export function fullFigure({bounds:b,image,mask}:CharacterAnalysis,portrait?:{source:{y:number;h:number};info:{source:string}}){
+  // Prefer actual anatomical evidence. Props, sleeves and camera framing
+  // can make a standing figure wider than it is tall.
+  if(portrait?.info.source==='front'){
+    const size=portrait.source.h*image.height/b.h;
+    const center=(portrait.source.y*image.height-b.y)/b.h+size*.5;
+    if(size>0&&size<.24&&center<.32)return true;
+    if(size>.34)return false;
+  }
   function span(from:number,to:number){
     const widths=[];
     for(let i=0;i<21;i++){
@@ -20,8 +25,12 @@ export function fullFigure({bounds:b,image,mask}:CharacterAnalysis){
     }
     return median(widths);
   }
-  const head=span(.055,.13),arms=span(.28,.45),legs=span(.71,.91);
-  return head>.045&&head<.24&&arms>.4&&legs>.08&&legs<.53&&arms>1.18*legs;
+  const head=span(.055,.13),arms=span(.26,.45),legs=span(.71,.91);
+  const shoulders=span(.17,.27),feet=span(.94,.985);
+  // Score relative section widths instead of failing a single size cutoff.
+  const trunk=Math.max(shoulders,arms);
+  const evidence=[head<trunk*.84,head<legs*.92,feet<legs*1.08,arms>legs*.84,head<.22];
+  return head>0&&legs>0&&trunk>0&&evidence.filter(Boolean).length>=3;
 }
 
 // Trace oblique sections from the shoulder to the opening of a hanging

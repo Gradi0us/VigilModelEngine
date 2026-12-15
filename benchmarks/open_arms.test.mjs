@@ -25,3 +25,14 @@ test('trace separate wrist pivots only if there is a cuff and a palm',()=>{
   a.mask.fill(0);
   assert.equal(openSleeve(b,a,1),undefined);
 });
+
+test('wide low-resolution figure and close-up face evidence',()=>{
+  const w=210,h=150,mask=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){
+    const span=y<26?10:y<67?105:22;
+    mask.fill(1,y*w+105-span,y*w+105+span);
+  }
+  const a={image:{width:w,height:h},bounds:{x:0,y:0,w,h},mask};
+  assert.equal(fullFigure(a),true);
+  assert.equal(fullFigure(a,{source:{y:.05,h:.55},info:{source:'front'}}),false);
+});

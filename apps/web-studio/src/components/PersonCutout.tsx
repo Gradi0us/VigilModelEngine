@@ -1,6 +1,7 @@
 import {useState,useEffect} from 'react';
 import {useReferenceInputs,useStudioStore} from '../store/studioStore';
 import {useTx} from '../lib/i18n';
+import {gemmaEndpoint} from '../offline/gemmaEndpoint';
 import {profileFor} from '../offline/profile';
 import {MatteEditor} from './MatteEditor';
 import {cutout,resetCutout,watchCutout,type Cutout} from '../offline/cutout';
@@ -12,17 +13,7 @@ export function PersonCutout({slot="front"}:{slot?:"front"|"back"|"left"}){
   const t=useTx();
   const title=slot==='back'?t('Mặt sau','Back'):slot==='left'?t('Góc trái','Left'):t('Mặt trước','Front');
   const [editing,setEditing]=useState<File>();
-  const [busy,setBusy]=useState<File>();
-  const [message,setMessage]=useState<{file:File;text:string}>();
-  async function highQuality(file:File){
-    setBusy(file);setMessage(undefined);
-    try{
-      const profile=await profileFor(file);
-      if(!profile.matte)throw Error(t('Cần BiRefNet trên Engine API.','BiRefNet is required on the Engine API.'));
-      await cutout(file,new URL('./face/person.js',document.baseURI).href,profile.matte);
-    }catch(error){setMessage({file,text:String(error instanceof Error?error.message:error)});}
-    finally{setBusy(undefined);}
-  }
+  const busy=useReferenceInputs(s=>s.cuttingHD);
   const [result,setResult]=useState<{file:File;url?:string;method?:string;error?:string}>();
   const enabled=config.personMatte!==false;
   useEffect(()=>{
@@ -58,11 +49,55 @@ export function PersonCutout({slot="front"}:{slot?:"front"|"back"|"left"}){
     </div>:<p className="text-[#bdc9cd]">{current?.error??t('Đang tách nền…','Isolating person…')}</p>)}
     {enabled&&current?.method!=='alpha'&&(current?.method==='manual'?
       <button type="button" onClick={()=>resetCutout(file)}>{t('Dùng lại viền tự động','Use automatic edges')}</button>:
-      current?.method==='BiRefNet-lite'?
-      <p className="text-[#62d6c2]">HD · BiRefNet</p>:
-      <button type="button" className="w-full rounded border border-white/15 py-2" disabled={!!busy} onClick={()=>highQuality(file)}>
-        {busy===file?t('Đang tách HD…','Processing HD…'):t('Tách HD · BiRefNet','HD cutout · BiRefNet')}
-      </button>)}
-    {message?.file===file&&<p className="text-amber-300">{message.text}</p>}
+      current?.method==='BiRefNet-lite'?<p className="text-[#62d6c2]">HD · BiRefNet</p>:null)}
+  </div>;
+}
+
+export function BatchCutout(){
+  const inputs=useReferenceInputs(s=>s.inputs);
+  const busy=useReferenceInputs(s=>s.cuttingHD);
+  const enabled=useStudioStore(s=>s.generationConfig.backend==='vigil-offline'&&s.generationConfig.personMatte!==false);
+  const t=useTx();
+  const [progress,setProgress]=useState('');
+  const [notice,setNotice]=useState<{source:typeof inputs;text:string}>();
+  const slots=(['front','back','left'] as const).filter(k=>inputs[k]);
+  if(!enabled||!slots.length)return null;
+  async function processAll(){
+    if(useReferenceInputs.getState().cuttingHD)return;
+    useReferenceInputs.setState({cuttingHD:true});
+    setNotice(undefined);
+    const names={front:t('Trước','Front'),back:t('Sau','Back'),left:t('Trái','Left')};
+    const errors:string[]=[];
+    const url=new URL('./face/person.js',document.baseURI).href;
+    try{
+      // Queue local inference to avoid loading several HD models at once.
+      for(const [i,key] of slots.entries()){
+        const file=inputs[key]!.file;
+        if(useReferenceInputs.getState().inputs[key]?.file!==file)continue;
+        setProgress(names[key]+' · '+(i+1)+'/'+slots.length);
+        try{
+          const ready=await cutout(file,url).catch(()=>undefined);
+          if(ready&&['alpha','manual','BiRefNet-lite'].includes(ready.method))continue;
+          const response=await fetch(new URL('../vigil/matte',gemmaEndpoint),{
+            method:'POST',body:file,signal:AbortSignal.timeout(120000)
+          });
+          const profile=response.ok?{matte:await response.json()}:
+            response.status===404||response.status===400?await profileFor(file):{};
+          if(!profile.matte)throw Error('BiRefNet');
+          const result=await cutout(file,url,profile.matte);
+          if(!['alpha','manual','BiRefNet-lite'].includes(result.method))throw Error('BiRefNet');
+        }catch{errors.push(names[key]);}
+      }
+      setNotice({source:inputs,text:errors.length
+        ?t('Không tách được HD, kiểm tra Engine API · ','HD unavailable, check Engine API · ')+errors.join(', ')
+        :t('Đã xử lý các góc ảnh','Views processed')});
+    }finally{useReferenceInputs.setState({cuttingHD:false});setProgress('');}
+  }
+  return <div className="mt-2 space-y-1 text-xs">
+    <button type="button" disabled={busy} onClick={processAll}
+      className="w-full rounded border border-[#3DC2AE]/40 bg-[#3DC2AE]/10 py-2 font-medium text-[#62d6c2] hover:bg-[#3DC2AE]/20 disabled:opacity-60">
+      {busy?t('Đang tách HD · ','Processing HD · ')+progress:t('Tách HD tất cả','HD cutout all')+' · '+slots.length+t(' ảnh',' images')}
+    </button>
+    {notice?.source===inputs&&<p role="status" className="text-[#bdc9cd]">{notice.text}</p>}
   </div>;
 }
