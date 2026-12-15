@@ -75,7 +75,6 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details,spec?.clothField,backRef,spec?.clothParse);
   b.group.userData.autoLOD=cfg.generateLODs===true;
   allocate(b);
-  bindLongRobe(b.group);
   displaceCloth(b.group,a,f,spec?.clothField);
   if(cfg.detailRecovery!==false)bindingOcclusion(b);
   validateGrip(b.group);
@@ -94,7 +93,8 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
       if(clearanceMm<12||clearanceMm>48)a.warnings.push('Kiểm tra khoảng cách cằm và cổ ở hai góc nghiêng.');
     }
   }
+  bindLongRobe(b.group,cfg.enableClothSim===false?0:cfg.clothMotion??1);
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.5.11',usedBackRef:!!backRef,measurements,gapRows};
+  b.group.userData.fit={version:'6.5.12',usedBackRef:!!backRef,measurements,gapRows};
   return b.group;
 }

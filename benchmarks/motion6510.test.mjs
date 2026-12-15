@@ -15,7 +15,7 @@ function fixture(sway=1){
   const group=new THREE.Group();
   const rig=characterRig(group,.18,undefined,sway);
   rig.joint('drape_L',[.25,.92,0],'forearm_L');
-  for(const name of ['robe_inner_skirt','outer_robe_panel_L','sleeve_L','seam_hem_outer_robe_panel_L','head_face']){
+  for(const name of ['body_leg_L','robe_inner_skirt','outer_robe_panel_L','sleeve_L','seam_hem_outer_robe_panel_L','head_face']){
     const geometry=new THREE.PlaneGeometry(.4,.8,4,8).translate(0,.55,.12);
     rig.add(name,geometry,new THREE.MeshBasicMaterial(),()=>['hips']);
   }
@@ -31,7 +31,7 @@ test('per-layer budgets replace only the requested shares and preserve skinning'
     for(const mesh of group.children.filter(m=>m.isMesh)){
       const {skinIndex,skinWeight,position}=mesh.geometry.attributes;
       assert.equal(skinIndex.count,position.count);
-      if(mesh.name.startsWith('seam_'))assert.ok(Array.from(skinIndex.array).some(id=>mesh.skeleton.bones[id].name.startsWith('calf_')));
+      if(mesh.name.startsWith('seam_'))assert.ok(Array.from(skinIndex.array).some(id=>mesh.skeleton.bones[id].name.startsWith('fabric_outer_')));
       for(let i=0;i<position.count;i++){
         let sum=0;
         for(let j=0;j<4;j++){
@@ -54,6 +54,10 @@ test('per-layer budgets replace only the requested shares and preserve skinning'
 test('locomotion tracks bind to bones, loop and compensate the cuff',()=>{
   for(const gain of [0,1]){
     const group=fixture(gain);
+    bindLongRobe(group,gain);
+    const outer=group.getObjectByName('outer_robe_panel_L');
+    const inner=group.getObjectByName('robe_inner_skirt');
+    assert.notEqual(outer.geometry.attributes.skinIndex.getX(0),inner.geometry.attributes.skinIndex.getX(0));
     const mixer=new THREE.AnimationMixer(group);
     for(const name of ['Walk_Cycle','Run_Cycle','Climb_Cycle','Squat_Test']){
       const clip=group.animations.find(c=>c.name===name);

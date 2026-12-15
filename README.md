@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.12 · Chuyển động riêng cho bốn lớp áo dài
+
+[Phương pháp, checklist và giới hạn](docs/REPORT-v6-vigil-6512.md) · Tạo chuyển động theo vùng chân và giày đi qua, sau đó ghi vào GLB. Kiểm tra 320 tư thế của mẫu một triệu tam giác.
+
+![Kiểm tra giao nhau giữa các lớp](docs/benchmarks/v6.5.12-cloth.png)
+
 ## V6.5.11 · Xem toàn bộ lưới, không khóa FPS
 
 [Đo tốc độ xem và checklist](docs/REPORT-v6-vigil-6511.md) · Thêm mức 1 triệu tam giác, giữ riêng biên độ chuyển động và chế độ xem. Nút cạnh FPS đổi giữa toàn bộ lưới và LOD tự động.
