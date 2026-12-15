@@ -1,5 +1,13 @@
 # Vigil Model Engine
 
+### V6.5.16 · Tai và trục đầu cổ
+
+- [x] Mỗi tai có một lưới kín, vành và hõm tai liền nhau.
+- [x] Căn trán, gốc mũi, cằm và khớp cổ theo trục thân trên ở tư thế nghỉ.
+- [Cách thử và giới hạn](docs/REPORT-v6-vigil-6516.md)
+
+![Vigil Engine · Tai và trục đầu cổ](docs/benchmarks/v6.5.16-ear.png)
+
 ### V6.5.15 · Vẽ lại da và nối liền cằm với cổ
 
 - [x] Dựng liền mặt, hàm, gáy và cổ. Vẽ nền da cùng chân mày theo mốc khuôn mặt.

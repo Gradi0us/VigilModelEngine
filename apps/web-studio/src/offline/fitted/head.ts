@@ -1,3 +1,4 @@
+import {auricle} from './auricle';
 import {continuousHead} from './continuousHead';
 import * as THREE from 'three';
 import {type Builder,tau} from './builder';
@@ -203,16 +204,25 @@ export function fittedHead(b:Builder,scan:Portrait){
     }
   }
   for(const s of [-1,1]){
-    const earY=cy+f.faceHeight*.51;
-    oval('ear_'+s,[x+s*half,earY,.001],[.005,.011,.006],skin,head,16,false);
-    const helix:Point[]=[];
-    for(let j=0;j<=10;j++){
-      const a=2*Math.PI*j/11-.8;
-      helix.push([x+s*(half+.004+.001*Math.cos(a)),earY+.009*Math.sin(a),.001+.005*Math.cos(a)]);
+    const ear=auricle(scan.geometry,x*h,s);
+    const tint=skin.clone();
+    tint.vertexColors=true;
+    piece('ear_'+s,ear,tint,head,false);
+    // Comb the scalp behind the helix instead of letting its lower edge
+    // slice through the concha. Keep the long temple strands independent.
+    const {cy:ey,cz,root:temple,size}=ear.userData.anchor;
+    for(const mesh of b.group.children){
+      if(!(mesh instanceof THREE.Mesh)||!/^hair_(scalp|root|lock_|fringe)/.test(mesh.name))continue;
+      const pos=mesh.geometry.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const distance=s*(pos.getX(i)-x*h);
+        if(distance<=0)continue;
+        const v=(pos.getY(i)-ey)/size,u=(pos.getZ(i)-cz)/size+.16*v;
+        const weight=smooth((1.44-Math.hypot(u/.62,v))/.58);
+        pos.setX(i,x*h+s*mix(distance,Math.min(distance,temple-.04*size),weight));
+      }
+      mesh.geometry.computeVertexNormals();
     }
-    cord('helix_'+s,helix,.00115,skin,head);
-    cord('ear_fold_'+s,[[x+s*(half+.004),earY-.006,.003],[x+s*(half+.005),earY,.001],
-      [x+s*(half+.004),earY+.006,.003]],.001,skin,head);
     if(b.cfg.enableHairCards===false||!f.style.flowing)continue;
     for(let j=0;j<5;j++){
       const root=rim.getPoint(s>0?.84+.022*j:.16-.022*j);

@@ -1,3 +1,4 @@
+import {auricle} from './fitted/auricle';
 import {continuousHead} from './fitted/continuousHead';
 import * as THREE from 'three';
 import {addRegalia,type DetailSpec} from './regalia';
@@ -65,9 +66,10 @@ export function buildCharacter(analysis: Measurements,config: GeometryOptions = 
   tube('body_torso',[[.83,hip*.83,.093],[.925,hip*.94,.104],[1.075,waist*.92,.093],[1.24,shoulder*.83,.107],[1.34,shoulder*.94,.108],[1.395,shoulder*.9,.097],[1.453,.061,.063]],skin,chest);
   if(!portrait)tube('neck',[[1.405,.067,.065],[1.475,.052,.051],[1.545,.055,.057]],skin,blend('neck','head',1.47,1.55));
   const head=rigid('head');
-  for(const side of [-1,1]) oval('ear_'+(side>0?'L':'R'),[side*skull,1.603,.001],[.012,.022,.013],skin,head);
+  if(!portrait)for(const side of [-1,1]) oval('ear_'+(side>0?'L':'R'),[side*skull,1.603,.001],[.012,.022,.013],skin,head);
   if(portrait){
     continuousHead({skin,h:1.8,piece:add,f:{chin:1-1.5/1.8,headOffset:0,offset:0,faceHeight:.1}},portrait);
+    for(const side of [-1,1])add('ear_'+side,auricle(portrait.geometry,0,side),skin,head);
   } else {
     const face=add('head_face',loft([[1.50,.022,.038,0,.021],[1.521,skull*.65,.061,0,.015],[1.558,skull*.87,.078,0,.011],[1.61,skull,.087],[1.659,skull*.99,.095,0,-.006],[1.706,skull*.82,.081,0,-.01],[1.741,skull*.36,.045,0,-.012],[1.748,.004,.009]],detail),skin,rigid('head'));
     // The texture projector can align the visible face independently of the hair and neck.

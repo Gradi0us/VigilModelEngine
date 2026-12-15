@@ -88,7 +88,7 @@ export function continuousHead(b:HeadBuilder,scan:Portrait){
     const base=Math.max(f.chin+.054,.19);
     const throat=Math.min(.026,Math.max(.017,f.faceHeight*.255));
     for(const [t,rx,rz,z,blend] of [
-      [f.chin+.016,throat,.025,-.009,0],
+      [f.chin+.016,throat,.025,-.004,0],
       [mix(f.chin,base,.64),.027,.031,-.003,.66],
       [base,.031,.039,.002,1],[base+.022,.039,.042,.003,1]
     ])line.push(new T.Vector3(h*(mix(f.headOffset,f.offset,blend)+rx*Math.sin(a)),h*(1-t),h*(z-rz*Math.cos(a))));
@@ -134,13 +134,16 @@ export function continuousHead(b:HeadBuilder,scan:Portrait){
       }
       if(sum)q.lerp(avg.divideScalar(sum),outer||ring.has(i)?.48:.18).toArray(points,3*i);
     });
+    // The section diagonals bias the chin laterally during relaxation.
+    // Preserve its sagittal plane while allowing vertical/depth smoothing.
+    points[152*3]=cx;
   }
   g.setAttribute('position',new T.Float32BufferAttribute(points,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(faces);
   g.computeVertexNormals();
   g.computeBoundingSphere();
-  const mesh=b.piece('head_face',g,scan.material,(_,y)=>['neck','head',smooth((y-jaw+.081)/.078)],false);
+  const mesh=b.piece('head_face',g,scan.material,(_,y)=>['neck','head',smooth((y-jaw+.049*h)/(.047*h))],false);
   mesh.userData.continuousHead={rim,neckRing:rim.length,albedo:'landmark-paint-v1'};
   mesh.userData.scan=scan.info;
   return mesh;

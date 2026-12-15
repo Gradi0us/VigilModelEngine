@@ -120,6 +120,16 @@ export function portraitMesh(scan:Scan) {
       uv[far*2+1]=uv[near*2+1];
     }
   }
+  // Keep eye level and centre the forehead, nose bridge and chin in
+  // the rest pose. UVs remain attached to the measured landmarks.
+  const midline=[152,168,10].map(i=>points[i]);
+  const centre=(y:number)=>{
+    const j=y<midline[1].y?0:1;
+    const a=midline[j],b=midline[j+1];
+    return THREE.MathUtils.lerp(a.x,b.x,THREE.MathUtils.clamp((y-a.y)/Math.max(.001,b.y-a.y),0,1));
+  };
+  const offsets=points.map(q=>centre(q.y));
+  points.forEach((q,i)=>q.x-=offsets[i]);
   const skull=THREE.MathUtils.clamp((points[454].x-points[234].x)*.5,.062,.091);
   // Regularise depth only. Preserve each landmark's projected location.
   const neighbours=points.map(()=>new Set<number>());

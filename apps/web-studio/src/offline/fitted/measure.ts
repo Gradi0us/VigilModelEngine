@@ -33,7 +33,8 @@ export function measure(a:CharacterAnalysis, portrait:Portrait|undefined,style:R
   const cuff=clamp(half(.43,.468),.1,.156);
   const hem=clamp(half(.79,.87),.115,.19);
   const hair=clamp(half(.06,.093),.031,.055);
-  const headOffset=clamp((neckAxis-axis)/b.h,-.016,.016);
+  // In neutral pose the neck follows the upper torso, not the silhouette of the hair.
+  const headOffset=offset;
   const forehead=portrait?.info.source==='front'?
     clamp((portrait.source.y*image.height-b.y)/b.h,.028,.10):.065;
   const faceHeight=portrait?.info.source==='front'?

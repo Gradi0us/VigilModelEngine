@@ -10,7 +10,7 @@ export function blend(a: string,b: string,y0: number,y1: number): Influence {
 
 interface RigFit {
   shoulder:number; elbow:number; wrist:number; forearmX:number; handX:number;
-  head:number; footX:number; sash:number;
+  axis?:number; neck?:number; head:number; footX:number; sash:number;
 }
 export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit,sway=1) {
   const bones: THREE.Bone[] = [];
@@ -30,8 +30,8 @@ export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit,s
   joint('hips',[0,.88,0]);
   joint('spine',[0,1.09,0],'hips');
   joint('chest',[0,1.32,0],'spine');
-  joint('neck',[0,1.46,0],'chest');
-  joint('head',[0,fit?.head??1.53,0],'neck');
+  joint('neck',[fit?.axis??0,fit?.neck??1.46,0],'chest');
+  joint('head',[fit?.axis??0,fit?.head??1.53,0],'neck');
   joint('hair_pony',[0,1.65,-.09],'head');
   joint('sash_tie',[0,fit?.sash??.99,.15],'hips');
   for (const sign of [-1,1]) {

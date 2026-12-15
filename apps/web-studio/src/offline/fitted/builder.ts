@@ -17,7 +17,7 @@ export function builder(a:CharacterAnalysis,f:Fit,cfg:GenerationConfig,spec?:Det
   const {add,positionJoint,joint,finish}=characterRig(group,h*arm,{
     shoulder:h*.809,elbow:h*(1-f.belt+.016),wrist:h*.525,
     forearmX:h*(f.elbow-.035),handX:h*(f.style.sleeve==='flared'?f.style.handX:f.cuff-.014),
-    head:h*(1-f.chin-.01),footX:h*(f.feet-.017),sash:h*(1-f.belt)
+    axis:h*f.offset,neck:h*(1-Math.max(f.chin+.054,.19)),head:h*(1-f.chin+.12*f.faceHeight),footX:h*(f.feet-.017),sash:h*(1-f.belt)
   },cfg.enableClothSim===false?0:cfg.clothMotion??1);
   const detail=clamp(Math.round((f.style.sleeve==='flared'?30:32)*Math.sqrt(Math.min(cfg.polyBudget||60000,120000)/60000)),17,52);
   const cloth=(name:string,color:string,roughness=.79,metalness=0)=>
