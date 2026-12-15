@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mix,neckProfile} from './measure';
 import type {Builder} from './builder';
 import {rigid} from '../geometry/rig';
 import type {Point} from '../geometry/surfaces';
@@ -13,13 +14,17 @@ export function fittedOrnaments(b:Builder){
   }
   if(f.style.trousers||!d)return;
   if(d.necklace&&d.necklace!=='none'){
+    const {socket}=neckProfile(f.chin,f.faceHeight);
+    const top=f.chin+.021;
+    const end=Math.max(.226,top+.033);
     for(const s of [-1,1]){
-      cord('neck_cord_'+s,[[f.headOffset+s*.024,f.chin+.017,.014],[x+s*.026,.17,.039],
-        [x+s*.015,.197,.063],[x,.226,.07]],.00082,dark,chest);
+      cord('neck_cord_'+s,[[x+s*socket,top,-.004],
+        [x+s*(socket+.002),mix(top,end,.25),.023],
+        [x+s*.014,mix(top,end,.61),.052],[x,end,.07]],.00082,dark,chest);
     }
-    ring('neck_jade',[x,.232,.071],.007);
-    oval('neck_pearl',[x,.232,.074],[.004,.005,.003],jade,chest,10,false);
-    if(d?.necklace==='drop') oval('neck_drop',[x,.245,.071],[.002,.004,.002],metal,chest,10,false);
+    ring('neck_jade',[x,end+.006,.071],.007);
+    oval('neck_pearl',[x,end+.006,.074],[.004,.005,.003],jade,chest,10,false);
+    if(d?.necklace==='drop') oval('neck_drop',[x,end+.019,.071],[.002,.004,.002],metal,chest,10,false);
   }
   const rules=spec?.garmentGraph?.decisions;
   const tieVote=rules?.waistTie;

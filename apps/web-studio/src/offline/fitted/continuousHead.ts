@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type {Builder} from './builder';
-import {clamp,mix,smooth,type Portrait} from './measure';
+import {clamp,mix,smooth,neckWeights,neckProfile,type Portrait} from './measure';
 import {paintSkin} from './paintSkin';
 import {raster} from './project';
 
@@ -76,6 +76,7 @@ export function continuousHead(b:HeadBuilder,scan:Portrait){
     [[0,.29,-.53],[.16,.25,-.49],[.27,.17,-.38],[.275,.095,-.18],[.22,.016,-.066],[.142,-.052,.044],[0,-.065,.098]]
   ];
   const rows=24,first=p.count;
+  const {sections}=neckProfile(f.chin,f.faceHeight);
   for(let i=0;i<rim.length;i++){
     const id=rim[i],a=i*2*Math.PI/rim.length;
     const side=i<=rim.length/2?1:-1;
@@ -85,13 +86,9 @@ export function continuousHead(b:HeadBuilder,scan:Portrait){
       const j=Math.min(5,Math.floor(k)),v=section[j].map((n,d)=>mix(n,section[j+1][d],k-j));
       line.push(new T.Vector3(cx+side*height*v[0],jaw+height*v[1],height*v[2]));
     }
-    const base=Math.max(f.chin+.054,.19);
-    const throat=Math.min(.026,Math.max(.017,f.faceHeight*.255));
-    for(const [t,rx,rz,z,blend] of [
-      [f.chin+.016,throat,.025,-.004,0],
-      [mix(f.chin,base,.64),.027,.031,-.003,.66],
-      [base,.031,.039,.002,1],[base+.022,.039,.042,.003,1]
-    ])line.push(new T.Vector3(h*(mix(f.headOffset,f.offset,blend)+rx*Math.sin(a)),h*(1-t),h*(z-rz*Math.cos(a))));
+    for(const [t,rx,rz,z] of sections){
+      line.push(new T.Vector3(h*(f.offset+rx*Math.sin(a)),h*(1-t),h*(z-rz*Math.cos(a))));
+    }
     const curve=new T.CatmullRomCurve3(line);
     const dir=new T.Vector2(uv[id*2]-.5,uv[id*2+1]-.5).normalize();
     for(let j=1;j<=rows;j++){
@@ -143,7 +140,7 @@ export function continuousHead(b:HeadBuilder,scan:Portrait){
   g.setIndex(faces);
   g.computeVertexNormals();
   g.computeBoundingSphere();
-  const mesh=b.piece('head_face',g,scan.material,(_,y)=>['neck','head',smooth((y-jaw+.049*h)/(.047*h))],false);
+  const mesh=b.piece('head_face',g,scan.material,(_,y)=>neckWeights(1-y/h-f.chin),false);
   mesh.userData.continuousHead={rim,neckRing:rim.length,albedo:'landmark-paint-v1'};
   mesh.userData.scan=scan.info;
   return mesh;

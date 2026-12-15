@@ -1,5 +1,13 @@
 # Vigil Model Engine
 
+### V6.5.17 · Đường cổ và ve áo
+
+- [x] Thu gọn phần cổ dưới cằm, nối chuyển động với ngực và dựng ve áo theo đường cổ chữ V.
+- [x] Kiểm tra mặt cắt trên GLB, giữ màu của áo liền và điều chỉnh dây đeo ngọc theo bề mặt.
+- [Cách đo và giới hạn](docs/REPORT-v6-vigil-6517.md)
+
+![Vigil Engine · So sánh cổ áo](docs/benchmarks/v6.5.17-neck.png)
+
 ### V6.5.16 · Tai và trục đầu cổ
 
 - [x] Mỗi tai có một lưới kín, vành và hõm tai liền nhau.

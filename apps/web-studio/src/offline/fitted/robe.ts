@@ -1,6 +1,6 @@
 import {separates} from './separates';
 import {type Builder,tau} from './builder';
-import {clamp,mix,smooth} from './measure';
+import {clamp,mix,smooth,neckWeights,neckProfile} from './measure';
 import {rigid,type Influence} from '../geometry/rig';
 import type {Point} from '../geometry/surfaces';
 
@@ -16,53 +16,56 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
   const x=f.headOffset;
   const closure=b.spec?.garmentGraph?.decisions?.closure;
   const wrap=closure?.value==='wrap'&&closure.confidence>=.58;
-  const yokeTop=f.chin+.032;
+  const yokeTop=f.chin+.022;
+  const {base:neckBase,socket,sections}=neckProfile(f.chin,f.faceHeight);
+  const cross=yokeTop+.044;
+  const chestLine=Math.max(.212,cross+.012);
   const neckTop=Math.max(.06,f.chin-.026);
-  const neckBase=Math.max(yokeTop+.022,.190);
-  const torsoTop=Math.min(yokeTop+.006,neckBase-.012);
-  tube('body_torso',[[torsoTop,.023,.028,x],[mix(torsoTop,.190,.52),.027,.034,x,.004],[Math.max(neckBase,.190),R*.82,.043,f.offset,.003],
-    [.22,R*.97,.055,f.offset],[.277,R*.91,.053,f.offset],
-    [B,W*.97,.047,center(B)],[.458,W*1.19,.057,center(.458)]],skin,chest,detail,true);
-  // Strictly monotonic cervical rings prevent ring inversion on tall hair/topknot rigs
-  // and preserve exposed neck volume above the lowered robe neckline at 90-deg side profiles.
-  // Keep the throat behind the jaw. Anchor the intermediate rings
-  // to the chin, independent of the height of the hair and collar.
-  const neckEnd=neckBase+.020;
-  const jaw=f.chin;
-  const throat=Math.min(neckBase-.005,jaw+.023);
-  const radius=clamp(f.faceHeight*.30,.019,.026);
-  if(!b.group.getObjectByName('head_face')?.userData.continuousHead)tube('neck',[
-    [neckTop,radius,.026,x,-.012],
-    [mix(neckTop,jaw,.72),radius*.95,.024,x,-.011],
-    [jaw,radius*.94,.023,x,-.010],
-    [mix(jaw,throat,.48),radius*.93,.023,x,-.009],
-    [throat,radius,.025,mix(x,f.offset,.32),-.006],
-    [mix(throat,neckBase,.55),.027,.031,mix(x,f.offset,.72),-.003],
-    [neckBase,.031,.039,f.offset,.002],
-    [neckEnd,.039,.042,f.offset,.003],
-  ],skin,(_,y)=>['neck','head',smooth((y-1.5)/.08)],detail,false);
+  const torsoTop=f.chin+.04;
+  const shoulderLine=Math.max(.223,neckBase+.022);
+  tube('body_torso',[[torsoTop,socket,.020,x,-.004],[neckBase,socket+.004,.024,x,-.003],
+    [mix(neckBase,shoulderLine,.55),R*.68,.039,f.offset],
+    [shoulderLine,R*.94,.051,f.offset],[Math.max(.277,shoulderLine+.012),R*.91,.053,f.offset],
+    [B,W*.97,.047,center(B)],[.458,W*1.19,.057,center(.458)]],skin,chest,detail,false);
+  if(!b.group.getObjectByName('head_face')?.userData.continuousHead){
+    tube('neck',[
+      [neckTop,socket,.025,x,-.012],
+      [mix(neckTop,f.chin,.72),socket,.024,x,-.011],
+      [f.chin,socket,.022,x,-.009],
+      ...sections.map(([y,rx,rz,z]):[number,number,number,number,number]=>[y,rx,rz,x,z])
+    ],skin,(_,y)=>neckWeights(1-y/b.h-f.chin),detail,false);
+  }
   if(f.style.trousers){separates(b,image);return depth;}
-  // Continuous yoke lowered to collarbone/nape base so neck skin remains naturally visible at 90 deg.
-  sheet('robe_yoke',detail*2,12,(u,v)=>{
-    const a=(u-.5)*tau, side=Math.abs(Math.sin(a));
-    const front=Math.max(0,Math.cos(a));
-    const y=mix(yokeTop,.198+.023*side+.014*front,v)+.030*front**5;
-    const rx=mix(.026,R+.005,smooth(v));
-    const rz=mix(.032,.059,smooth(v));
-    return [center(y)+rx*Math.sin(a),y,rz*Math.cos(a)];
+  // Shared neckline for the underlayer, shoulder yoke and crossed lapels.
+  // Angle is zero at the nape and pi at the front. Keep the V opening
+  // relative to the measured chin, even with a high bun.
+  const opening=(a:number)=>yokeTop+.004*Math.sin(a)**2+
+    (a>Math.PI/2 ? .044*(1-Math.sin(a))**.82 : 0);
+  const radiusX=socket+.002;
+  const surfaceAt=(a:number,y:number,extra:number):Point=>{
+    const t=smooth((y-opening(Math.abs(a)))/Math.max(.022,chestLine-opening(Math.abs(a))));
+    const front=smooth((Math.abs(a)-1.49)/1.65);
+    const rx=mix(radiusX+.004*front,R+.004,t)+extra;
+    const rz=mix(.024+.018*front,.059,t)+extra;
+    return [center(y)+rx*Math.sin(a),y,-.004*(1-t)-rz*Math.cos(a)];
+  };
+  sheet('robe_yoke',detail*2,20,(u,v)=>{
+    const a=(u<.5?-1:1)*(1-Math.abs(u*2-1))*Math.PI;
+    const y=mix(opening(Math.abs(a)),chestLine+.014,v);
+    return surfaceAt(a,y,0);
   },ivory,chest);
   // Separate back panels from the inner tunic. The centre fold sits under the sash.
   for(const s of [-1,1]){
     sheet('jacket_back_'+(s>0?'L':'R'),detail,22,(u,v)=>{
       const t=s>0?1-u:u;
       const angle=t*1.59-.026;
-      const y=mix(.164+.036*t,B+.01,v);
-      const flare=smooth((y-.158)/.048),taper=smooth((y-.213)/(B-.205));
+      const y=mix(yokeTop+.015+.027*t,B+.01,v);
+      const flare=smooth((y-yokeTop-.014)/.054),taper=smooth((y-.213)/(B-.205));
       const tension=smooth((v-.45)/.5);
       const fold=(.0024*Math.sin(11*angle+2*v)+.0014*Math.sin(23*angle-3*v)
         +tension*.0022*Math.sin(32*v-5*angle))*Math.sin(Math.PI*v);
-      const rx=mix(.042,mix(R+.007,W+.006,taper),flare)+fold;
-      const rz=mix(.046,.066,flare)+.004*Math.sin(Math.PI*v)+fold+(s>0?.0013:0);
+      const rx=mix(radiusX,mix(R+.007,W+.006,taper),flare)+fold;
+      const rz=mix(.030,.066,flare)+.004*Math.sin(Math.PI*v)+fold+(s>0?.0013:0);
       return [center(y)+s*rx*Math.sin(angle),y,-rz*Math.cos(angle)];
     },ivory,chest,.0011);
   }
@@ -70,13 +73,16 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
   // along the centreline and crosses under the viewer's right lapel.
   sheet('robe_inner_tunic',n,18,(u,v)=>{
     const a=tau*(u-.5);
-    const y=mix(.144+.032*Math.sin(a)**2+.041*Math.max(0,1-Math.abs(a)/.49),B+.018,v);
+    const angle=(a<0?-1:1)*(Math.PI-Math.abs(a));
+    const y=mix(opening(Math.abs(angle))+.007,B+.018,v);
+    const upper=surfaceAt(angle,y,-.0025);
     const taper=smooth((y-.216)/(B-.215));
     const bulge=Math.sin(v*Math.PI);
     const dr=.0022*Math.sin(a*19+v*11)*v+.002*Math.sin(v*31+a*2)*v;
     const rx=mix(R,W+.001,taper)*mix(.41,1,smooth((y-.14)/.055))+.002*bulge+dr;
     const rz=mix(.042,.056,smooth((y-.146)/.066))+.006*bulge+dr;
-    return [center(y)+rx*Math.sin(a),y,rz*Math.cos(a)];
+    const w=smooth((y-chestLine)/.028);
+    return [mix(upper[0],center(y)+rx*Math.sin(a),w),y,mix(upper[2],rz*Math.cos(a),w)];
   },ivory,chest);
   for(const side of [-1,1]){
     const s=side>0?'L':'R';
@@ -84,22 +90,26 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
     sheet('shoulder_vest_'+s,18,10,(u,v)=>{
       const a=(dir(u)-.5)*Math.PI;
       const t=.01+v*.99;
-      return [center(.2)+side*mix(.027,f.shoulder-.008-.015*Math.sin(a)**2,Math.sin(t*Math.PI/2)),
-        mix(yokeTop+.003,.182,t)+.023*t**5+.052*(1-Math.cos(a))+.0008*Math.sin(10*a)*t,
+      return [center(.2)+side*mix(radiusX-.002,f.shoulder-.008-.015*Math.sin(a)**2,Math.sin(t*Math.PI/2)),
+        mix(yokeTop+.012,Math.max(.182,yokeTop+.017),t)+.023*t**5+.052*(1-Math.cos(a))+.0008*Math.sin(10*a)*t,
         -side*(.029+.009*Math.sin(Math.PI*t))*Math.sin(a)];
     },ivory,chest,.0014);
     // Narrow jacket fronts run from the neck over the shoulder to the belt.
     sheet('jacket_front_'+s,12,18,(u,v)=>{
-      const t=dir(u), y=mix(.181+.022*t,B+.014,v);
+      const t=dir(u), y=mix(Math.max(.181,yokeTop+.025)+.022*t,B+.014,v);
       const k=smooth((y-.21)/(B-.2));
       const rx=mix(R+.007,W+.009,k)*mix(.8,1,smooth(v*5));
       const a=mix(.465+.14*k,1.53,t);
       const edge=(1-smooth(t*5))*Math.sin(Math.PI*v);
       const r=.002*Math.sin(a*17+v*4)+edge*.0025;
-      return [center(y)+side*(rx+r)*Math.sin(a),y,(.044+.017*smooth((y-.18)/.036)+.010*Math.sin(v*Math.PI)+r)*Math.cos(a)+.005*edge];
+      // Bury the top edge under the shoulder before the outer panel
+      // rolls onto the chest. Avoid a free-standing rectangular flap.
+      const join=smooth(v/.23);
+      const z=(.044+.017*smooth((y-.18)/.036)+.010*Math.sin(v*Math.PI)+r)*Math.cos(a)+.005*edge;
+      return [center(y)+side*(rx+r)*Math.sin(a),y,mix(.019*Math.cos(a),z,join)];
     },ivory,chest,.0018);
     sheet('robe_trim_'+s,6,20,(u,v)=>{
-      const t=dir(u),y=mix(.161+.011*t,B+.013,v);
+      const t=dir(u),y=mix(yokeTop+.024+.009*t,B+.013,v);
       const base=mix(f.shoulder*.397,W*.83,smooth(v));
       return [center(y)+side*(base+(t-.5)*.018),y,.023+.026*smooth(v*5)+.013*Math.sin(Math.PI*v*.86)-.009*t+.001*Math.sin(v*16)];
     },trim,chest,.0013);
@@ -107,22 +117,24 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
     // lies flat on the tunic instead of terminating in an exposed tab.
     sheet('collar_'+s,6,36,(u,v)=>{
       const t=dir(u);
-      if(v<=.25){
+      const spread=.013*t;
+      const gap=.0016+.001*Math.sin(t*Math.PI)+(side>0?.0022:0)*smooth((v-.32)/.18);
+      if(v<=.5){
         const a=v*2*Math.PI;
-        const r=.025+.005*t;
-        return [center(.15)+side*r*Math.sin(a),yokeTop-.005+.014*t,-r*Math.cos(a)];
+        // Follow the shoulder rather than projecting over the entire chest.
+        const front=smooth((a-1.6)/1.54);
+        const y=opening(a)-.004+spread*(1-.83*front);
+        const pt=surfaceAt(side*a,y,gap+.003*t);
+        pt[0]+=side*.015*t*front;
+        pt[2]+=(.004+.003*t)*front;
+        return pt;
       }
-      const y0=yokeTop-.005+.014*t;
-      const k=(v-.25)/.75;
-      const end=side>0?B-.006:wrap?Math.min(B-.035,.267):.209;
-      const y=mix(y0,end,k);
-      // Keep the crossing below the collar root even on tall headpieces.
-      const crossing=Math.max(.199,y0+.025);
-      const at=(y-y0)/(crossing-y0);
-      const q=at<1?(.026+.005*t)*(1-at):-(wrap?.124:.099)*(y-crossing)/.3;
-      const start=smooth((y-y0)/.02);
-      const z=.02*start+.046*smooth((y-y0)/.062)+.002*Math.sin(t*Math.PI)-.003*t;
-      return [center(y)+side*(q+(t-.5)*.013*start),y,z*start+(side>0?.0008:0)];
+      const k=2*v-1,start=cross-.004+.17*spread;
+      const end=side>0?B-.006:Math.max(cross+.037,wrap?Math.min(B-.035,.267):.246);
+      const y=mix(start,end+.17*spread,k),q=.015*t-(wrap?.39:.33)*(y-start);
+      const root=surfaceAt(side*Math.PI,start,gap+.003*t);
+      const z=mix(root[2]+.004+.003*t,.064+gap+.001*t,smooth((y-start)/.022));
+      return [center(y)+side*q,y,z];
     },ivory,chest,.001);
   }
   const skirt:Influence=(x,y)=>['hips','cloth_skirt_'+(x>0?'L':'R'),.34*smooth((1.08-y)/.72)*smooth(Math.abs(x)/.12)];

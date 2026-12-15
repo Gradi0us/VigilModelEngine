@@ -87,6 +87,8 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
   const z=new Float32Array(w*h).fill(-999);
   const meshes=group.children.filter((obj):obj is THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>=>obj instanceof THREE.Mesh);
   const parts=new Set(meshes.map(m=>m.name));
+  const skin=meshes.find(m=>m.name==='body_torso')?.material.color.clone().convertLinearToSRGB();
+  const complexion=skin?.toArray().map(c=>255*c);
   const zBack=backRef?new Float32Array(backRef.image.width*backRef.image.height).fill(999):undefined;
   const charts=meshes.map(obj=>{
     const g=obj.geometry,p=g.getAttribute('position'),idx=g.index!;
@@ -167,7 +169,9 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
     const sleeveFabric=obj.name.startsWith('sleeve_drape_')||
       (sleeveMesh&&(parts.has('body_forearm_'+obj.name.slice(-1))||
         !f.style.trousers));
-    const protect=cloth&&(sleeveFabric||/^(outer_robe_panel_|robe_|jacket_|shoulder_)/.test(obj.name));
+    // A one-piece jacket carries the visible V opening in its own atlas.
+    const neckline=parts.has('collar_L')&&/^(collar_|robe_yoke|robe_trim_|robe_inner_tunic|shoulder_vest_|jacket_)/.test(obj.name);
+    const protect=cloth&&(sleeveFabric||/^(outer_robe_panel_|robe_|jacket_|shoulder_|collar_)/.test(obj.name));
     for(let i=0;i<idx.count;i+=g.userData.exterior?6:3){
       if(g.userData.exterior&&i>=6*g.userData.exterior)break;
       const l=idx.getX(i),m=idx.getX(i+1),r=idx.getX(i+2);
@@ -181,6 +185,17 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         if(!mask[j]||dz>.009||dz<-.029)return;
         const relX=(x+.5-f.axis)/bounds.h-f.shift((y+.5-bounds.y)/bounds.h);
         const relY=(y+.5-bounds.y)/bounds.h;
+        // Reject skin from a front view before it can become a fabric
+        // swatch. Compare against this subject's cheek colour and cloth.
+        if(neckline&&Math.abs(relX)<.045&&relY<f.chin+.078){
+          const t=clamp((relY-f.chin-.012)/.058,0,1);
+          if(Math.abs(relX)<.018*(1-t))return;
+          if(complexion){
+            const r=data[j*4],g=data[j*4+1],b=data[j*4+2];
+            const dist=(rgb:number[])=>Math.hypot(r-rgb[0],g-rgb[1],b-rgb[2]);
+            if(dist(complexion)<82&&dist(complexion)+12<dist(base))return;
+          }
+        }
         if(protect&&owner&&relY>.15&&relY<.68&&blocked(owner,x,y,w)){
           // Keep the skin leak guard on hanging sleeves. Elsewhere admit a
           // texel when its bilinear footprint matches the fabric-owned taps.

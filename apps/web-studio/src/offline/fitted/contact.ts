@@ -53,9 +53,10 @@ export function conformLayers(b:Builder){
     for(let i=0;i<count;i++){
       const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
       const v=1-Math.floor(i/(cols+1))/rows;
-      const blend=smooth((v-begin)/.07);
+      const blend=smooth((v-begin)/.10)*smooth((1-y/h-f.chin-.055)/.026);
       const distance=onSurface(x,y,z-clearance)+clearance-z;
-      target.push(clamp(distance,-.043,.055)*blend);
+      const tuck=name.startsWith('collar_')?smooth((1-y/h-f.chin-.075)/.032):1;
+      target.push(clamp(distance,-.024,.034)*blend*tuck);
     }
     for(let i=0;i<count;i++){
       const d=(target[i]*2+(target[i-cols-1]??target[i])+(target[i+cols+1]??target[i]))*.25;
@@ -67,7 +68,11 @@ export function conformLayers(b:Builder){
   }
   const clearance=clamp((b.cfg.panelGapMm??10)/10,.8,1.6)*(b.spec?.details.frontLayers==='double'?.011:b.spec?.details.frontLayers==='overlap'?.009:.0075);
   for(const side of ['L','R'])shapeBand('robe_trim_'+side,6,20,clearance,0);
-  for(const side of ['R','L'])shapeBand('collar_'+side,6,36,clearance,.25);
+  for(const side of ['R','L'])shapeBand('collar_'+side,6,36,clearance,.5);
+  // Now include the actual throat. Keep the root tucked under the
+  // collar and the lower end anchored to the pendant.
+  const head=byName.get('head_face');
+  if(head?.userData.continuousHead)surfaces.push(restPanel(head));
   for(const obj of meshes){
     if(!obj.name.startsWith('neck_cord_'))continue;
     const p=obj.geometry.getAttribute('position');
@@ -77,10 +82,11 @@ export function conformLayers(b:Builder){
       for(let i=0;i<6;i++)center.add(new THREE.Vector3().fromBufferAttribute(p,j+i));
       center.divideScalar(6);
       const dz=onSurface(center.x,center.y,center.z-.003)+.004-center.z;
-      offsets.push(clamp(dz,-.03,.05)*smooth((1.405-center.y)/.047));
+      const t=j/(p.count-7);
+      offsets.push(clamp(dz,-.075,.07)*smooth(t/.14)*smooth((1-t)/.12));
     }
     for(let j=0;j<offsets.length;j++){
-      const d=(offsets[j]*2+(offsets[j-1]??offsets[j])+(offsets[j+1]??offsets[j]))*.25;
+      const d=j===0||j===offsets.length-1?0:(offsets[j]*2+offsets[j-1]+offsets[j+1])*.25;
       for(let i=0;i<7;i++)p.setZ(j*7+i,p.getZ(j*7+i)+d);
     }
     obj.geometry.computeVertexNormals();

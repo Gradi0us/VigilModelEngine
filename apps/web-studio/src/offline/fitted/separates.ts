@@ -18,8 +18,10 @@ export function separates(b:Builder,image:CharacterAnalysis){
   tube('jacket_stand_collar',[[neck,.029,.030,f.headOffset,-.005],[mix(neck,collarBase,.45),.037,.038,f.headOffset],
     [collarBase,.05,.048,f.offset]],ivory,chest,detail);
   const torso0=Math.min(neck+.015,collarBase-.008);
-  const torso:Section[]=[[torso0,.03,.035,f.headOffset],[mix(torso0,.196,.48),r*.78,.046,f.offset],
-    [.196,r*1.10,.055,f.offset],[.242,radiusAt(.242,r),.064,f.offset],[.297,radiusAt(.297,r*.90),.062,f.offset],
+  const shoulderY=Math.max(.196,torso0+.014);
+  const chestY=Math.max(.242,shoulderY+.014);
+  const torso:Section[]=[[torso0,.03,.035,f.headOffset],[mix(torso0,shoulderY,.48),r*.78,.046,f.offset],
+    [shoulderY,r*1.10,.055,f.offset],[chestY,radiusAt(chestY,r),.064,f.offset],[.297,radiusAt(.297,r*.90),.062,f.offset],
     [y-.012,w+.006,.056,f.shift(y)],[y+.018,w+.007,.054,f.shift(y)]];
   // A continuous shirt does not need a synthetic belt at the fallback waist.
   // Inspect both flanks at the waist. A centre-only buckle under an

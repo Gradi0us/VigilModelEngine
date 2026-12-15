@@ -94,3 +94,22 @@ export function measure(a:CharacterAnalysis, portrait:Portrait|undefined,style:R
     beltEvidence:score>=16,belt,waist,feet,centralGap,bodyHeight:1.8};
 }
 export type Fit=ReturnType<typeof measure>;
+
+// Cross sections shared by the scanned head and the landmark-free fallback.
+// Heights and radii are fractions of the character's stature.
+export function neckProfile(chin:number,faceHeight:number){
+  const base=Math.max(chin+.054,.19);
+  const socket=clamp(faceHeight*.263,.018,.023);
+  const sections=[
+    [chin+.016,socket,.022,-.006],
+    [mix(chin,base,.64),socket+.0015,.023,-.005],
+    [base,socket+.005,.025,-.003],
+    [base+.016,socket+.009,.029,-.001],
+  ] as const;
+  return {base,socket,sections};
+}
+
+export function neckWeights(t:number):[string,string,number]{
+  return t>.028 ? ['neck','chest',smooth((t-.028)/.026)]
+    : ['neck','head',smooth((.028-t)/.028)];
+}
