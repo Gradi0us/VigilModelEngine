@@ -56,5 +56,5 @@ async function complete(m:Mesh<BufferGeometry,MeshStandardMaterial>,panel:boolea
     changed++;
   }
   m.material.map.needsUpdate=true;
-  m.userData.completion={...m.userData.completion,seam:{model:'LaMa',estimated:true,changed}};
+  m.userData.completion={...m.userData.completion,seam:{model:res.headers.get('X-Vigil-Fill')==='MI-GAN'?'MI-GAN':'LaMa',estimated:true,changed}};
 }

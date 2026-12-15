@@ -6,7 +6,50 @@ import type {CharacterAnalysis} from '../analysis';
 import {looseSleeve} from './separates';
 import {type Builder,type Section,tau} from './builder';
 import {rigid,blend,type Influence} from '../geometry/rig';
+import {owners} from './semantic';
 import {mix,smooth} from './measure';
+
+// Label each ring as skin or fabric against the measured cheek tone and the
+// garment tone. Require fabric above and a sustained skin run to the wrist.
+function skinHem(b:Builder,a:CharacterAnalysis,rings:Section[],wrist:number){
+  const {bounds,image:{data,width,height},mask}=a;
+  const rgb=(hex:number)=>[hex>>16&255,hex>>8&255,hex&255];
+  const skin=rgb(b.skin.color.getHex()),cloth=rgb(b.ivory.color.getHex());
+  const dist=(p:number[],q:number[])=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);
+  const labels2d=owners(b.spec?.clothParse,width,height);
+  if(!labels2d&&dist(skin,cloth)<40)return;
+  const labels=rings.map(([t,r,,x=0])=>{
+    if(t<.2||t>wrist-.025)return undefined;
+    const row=Math.round(bounds.y+t*bounds.h);
+    if(row<0||row>=height)return undefined;
+    let vote=0,n=0;
+    for(const k of [-.3,0,.3]){
+      const px=Math.round(b.f.axis+(x+r*k)*bounds.h),j=row*width+px;
+      if(px<0||px>=width||!mask[j])continue;
+      if(labels2d){
+        const id=labels2d[j];
+        if(id===14){vote++;n++;continue;}
+        if(id===4||id===7){vote--;n++;continue;}
+      }
+      const p=[data[4*j],data[4*j+1],data[4*j+2]];
+      const ds=dist(p,skin),dc=dist(p,cloth);
+      n++;if(ds<52&&ds<dc*.7)vote++;else if(dc<ds)vote--;
+    }
+    return n<2?undefined:vote>0;
+  });
+  const ratio=(lo:number,hi:number,want:boolean)=>{
+    const v=labels.slice(lo,hi).filter(l=>l!==undefined);
+    return v.length?{n:v.length,p:v.filter(l=>l===want).length/v.length}:{n:0,p:0};
+  };
+  for(let i=4;i<rings.length-6;i++){
+    if(labels[i]!==true||rings[i][0]<.24)continue;
+    // A separate wrist wrap can contribute a second fabric run.
+    const wrapped=b.spec?.details.cuffs==='wrapped'&&labels2d;
+    const stop=wrapped?rings.findIndex(r=>r[0]>=wrist-.085):rings.length;
+    const above=ratio(0,i,false),below=ratio(i,stop,true);
+    if(above.n>=3&&above.p>=.7&&below.n>=6&&below.p>=.8)return rings[i][0];
+  }
+}
 
 export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
   const {f,tube,ivory,lining,detail,sheet}=b;
@@ -51,8 +94,27 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
       // A gathered cuff is stronger evidence than a local seam or fold.
       const gather=s>0?b.spec?.details.rightGather:b.spec?.details.leftGather;
       const covered=gather==='dense'&&['wrapped','plain'].includes(b.spec?.details.cuffs??'');
-      const hem=covered?undefined:boundary(a,f.axis,.254,measured.wrist-.046,t=>sampleRing(rings,t),hint==='upper'?.28:hint==='elbow'?measured.elbow:undefined);
+      const seam=covered?undefined:boundary(a,f.axis,.254,measured.wrist-.046,t=>sampleRing(rings,t),hint==='upper'?.28:hint==='elbow'?measured.elbow:undefined);
+      // Continuous short sleeves (trousers outfits only, robes unchanged):
+      // with no colour seam, split where a sustained skin-toned run starts.
+      // A predicted bare patch alone can be a skin-coloured printed sleeve.
+      // Require an independent marker before changing arm depth and joints.
+      const corroborated=b.spec?.details.cuffs==='wrapped'||hint==='upper'||hint==='elbow';
+      const bare=!seam&&corroborated&&(!covered||b.spec?.clothParse)&&f.style.trousers?skinHem(b,a,rings,measured.wrist):undefined;
+      const hem=seam??bare;
       const split=hem?rings.findIndex(r=>r[0]>=hem):rings.length;
+      if(bare!==undefined&&split>1){
+        // Ease the hem off the skin and taper the ease back to the shoulder.
+        for(let i=9;i<split;i++){
+          const k=smooth((i-9)/Math.max(1,split-9));
+          rings[i][1]+=.0035*k;rings[i][2]!+=.003*k;
+        }
+        // Sink the forearm top inside the opening to avoid coplanar faces.
+        for(let i=split-1;i<Math.min(rings.length,split+3);i++){
+          const k=1-(i-split+1)/4;
+          rings[i][1]-=.0015*k;rings[i][2]!-=.0015*k;
+        }
+      }
       // A narrow bare arm without a prominent belt is less likely to
       // reach behind bulky clothing. Move wrist, elbow and hand together.
       if(hem&&hem<measured.elbow+.015&&!f.beltEvidence){
@@ -64,7 +126,11 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
       // cylinder. Match its width continuously to the measured upper arm.
       for(let i=0;i<9;i++){
         const blend=1-smooth(i/9);
-        rings[i][3]!-=s*.012*blend;
+        rings[i][3]!-=s*(bare?.016:.012)*blend;
+        if(bare){
+          rings[i][1]+=.005*blend;
+          rings[i][2]+=.006*blend;
+        }
         rings[i][0]+=.005*blend;
       }
       // Correct the outside edge using intact rows only. Preserve the
@@ -83,7 +149,14 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
         const [y,r,z,x,d]=rings[split];
         const rim:Section[]=[[y-.005,r+.0015,z+.0015,x,d],[y,r+.0015,z+.0015,x,d],[y,r-.0004,z-.0004,x,d]];
         tube('sleeve_'+suffix,[...rings.slice(0,split-1),...rim],ivory,flex,detail).userData.measuredArm=true;
-        tube('body_forearm_'+suffix,rings.slice(split-1),b.skin,flex,detail);
+        const wrapStart=bare&&b.spec?.details.cuffs==='wrapped'
+          ?rings.findIndex(r=>r[0]>=measured.wrist-.087):-1;
+        if(wrapStart>split+6&&wrapStart<rings.length-2){
+          const [t,rx,rz,cx,cz]=rings[wrapStart];
+          const cuff=rings.slice(wrapStart).map(([t,x,z,c,d]):Section=>[t,x+.001,z+.001,c,d]);
+          tube('bracer_'+suffix,[[t,rx-.001,rz-.001,cx,cz],...cuff],lining,flex,detail);
+          tube('body_forearm_'+suffix,rings.slice(split-1,wrapStart+2),b.skin,flex,detail);
+        }else tube('body_forearm_'+suffix,rings.slice(split-1),b.skin,flex,detail);
       }else tube('sleeve_'+suffix,rings,ivory,flex,detail).userData.measuredArm=true;
       buildHand(b,a,scans,s,measured.x,measured.wrist,false,measured.reach);
       continue;

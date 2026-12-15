@@ -565,8 +565,8 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
                 if not GEMMA_LOCK.acquire(blocking=False):
                     return self._error(409, "Model busy")
                 try:
-                    from pipeline.analysis.rear_fill import repair
-                    rgb = repair(raw)
+                    from pipeline.analysis.rear_fill import restore
+                    rgb, selected = restore(raw)
                 except Exception:
                     return self._error(503, "Local LaMa unavailable")
                 finally:
@@ -574,6 +574,8 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self._cors()
                 self.send_header("Content-Type","application/octet-stream")
+                self.send_header("Access-Control-Expose-Headers","X-Vigil-Fill")
+                self.send_header("X-Vigil-Fill",selected)
                 self.send_header("Content-Length",str(len(rgb)))
                 self.end_headers()
                 self.wfile.write(rgb)

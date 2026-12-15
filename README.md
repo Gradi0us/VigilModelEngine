@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.9 · Bảo vệ màu và tách tay áo
+
+[Checklist và kết quả](docs/REPORT-v6-vigil-659.md). Tripo4 đạt 81,26/100. Màu chính diện tăng 1,45 điểm, màu phía sau giảm 0,47 điểm. Đã tách cẳng tay và dải quấn trên võ phục vàng, bổ sung tà sau ước lượng.
+
+![Điểm V6.5.9](docs/benchmarks/v6.5.9-scores.png)
+
 ## V6.5.8 · Kiểm tra tám góc và phục hồi lưng áo
 
 [Checklist, phép đo và giới hạn](docs/REPORT-v6-vigil-658.md). Bản thử nghiệm giảm lem màu trên Hắc bào và thêm vân vải vào lưng áo. Tripo4 giảm từ 81,27 xuống 81,19/100 do giảm độ khớp màu chính diện.

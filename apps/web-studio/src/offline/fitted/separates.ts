@@ -94,19 +94,33 @@ export function separates(b:Builder,image:CharacterAnalysis){
   // Exclude a detected buckle from candidates for the coat bottom.
   const beltEdge=b.spec?.details.belt==='buckle'&&(f.style.shirtEnd??1)<y+.065;
   const hem=clamp(beltEdge?end:(f.style.shirtEnd??Math.min(.495,end)),y+.028,end);
-  sheet('jacket_tail',detail*2,16,(u,v)=>{
-    const a=(u-.5)*tau;
-    const t=mix(y+(belt?.006:-.002),hem,v);
-    const radius=mix(w+.007,radiusAt(Math.min(.49,end),r+.008),v)+.0015*Math.sin(12*a+v*2);
-    return [f.shift(t)+radius*Math.sin(a),t-.003*v*Math.cos(4*a),
-      (.061+.005*v+.002*Math.cos(16*a))*Math.cos(a)];
-  },ivory,hips,.001);
   // A knotted overshirt can continue well below the first belt edge.
   // Confirm the cloth colour at several heights before extending its skirt.
   const chestTone=sample(.265,-.037);
   const support=Array.from({length:9},(_,i)=>sample(y+.06+i*.016,-.012))
     .filter(rgb=>rgb&&chestTone&&Math.hypot(...rgb.map((v,k)=>v-chestTone[k]))<76).length;
-  if(b.spec?.details.belt==='knotted'&&support>=5&&end>y+.13){
+  const overshirt=b.spec?.details.belt==='knotted'&&support>=5&&end>y+.13;
+  sheet('jacket_tail',detail*2,overshirt?36:16,(u,v)=>{
+    const a=(u-.5)*tau;
+    if(overshirt){
+      // Carry the side panels around the seat. The back hem follows the
+      // inferred apron length, with a shorter transition near each hip.
+      const rear=smooth((Math.abs(a)-1.04)/.64);
+      const bottom=mix(hem,Math.min(y+.26,end+.019),rear);
+      const t=mix(y+.006,bottom,v);
+      const easing=smooth((t-y)/.128);
+      const ripple=v*(.0027*Math.sin(15*a+v)+.0016*Math.cos(22*a-3*v));
+      const rx=mix(w+.008,.097,easing)+.007*v+ripple;
+      const rz=.062+.022*easing+.01*v+ripple;
+      return [f.shift(t)+rx*Math.sin(a),t+v*(.004*Math.sin(5*a)-.006*Math.cos(3*a)),
+        rz*Math.cos(a)];
+    }
+    const t=mix(y+(belt?.006:-.002),hem,v);
+    const radius=mix(w+.007,radiusAt(Math.min(.49,end),r+.008),v)+.0015*Math.sin(12*a+v*2);
+    return [f.shift(t)+radius*Math.sin(a),t-.003*v*Math.cos(4*a),
+      (.061+.005*v+.002*Math.cos(16*a))*Math.cos(a)];
+  },ivory,hips,.001);
+  if(overshirt){
     const length=Math.min(end+.013,y+.255);
     sheet('robe_apron',22,24,(u,v)=>{
       const x=mix(-w*.62,w*.95,u)+.006*v;
@@ -125,7 +139,16 @@ export function separates(b:Builder,image:CharacterAnalysis){
       },ivory,hips,.0017);
     }
   }
-  tube('trouser_seat',[[y+.012,w,.05],[.47,.091,.06],[mix(.47,end-.007,.5),.091,.056],[end-.007,.066,.043]],lining,hips,detail);
+  // Posterior volume only: rear(a)=0 across the front half and at the flanks,
+  // so the projected front outline and width are unchanged. The seat uses
+  // the trouser cloth and tapers below the crotch into the leg tubes, which
+  // removes the dark horizontal block and the exposed gap at the rear.
+  const seatEnd=end-.007;
+  const rear=(a:number,v:number)=>Math.max(0,-Math.cos(a))**2*
+    (.004+.011*smooth(v/.4)*(1-.75*smooth((v-.62)/.38)));
+  if(!overshirt)tube('trouser_seat',[[y+.012,w,.05],[.47,.091,.06],[mix(.47,end-.007,.5),.091,.056],[end-.007,.066,.043]],lining,hips,detail);
+  else tube('trouser_seat',[[y+.012,w,.05],[mix(y+.012,.47,.5),mix(w,.091,.6),.056],[.47,.091,.06],
+    [mix(.47,seatEnd,.5),.091,.057],[seatEnd,.074,.047],[seatEnd+.02,.058,.04]],ivory,hips,detail,true,rear);
   for(const s of [-1,1]){
     const side=s>0?'L':'R';
     const leg:Influence=(_,height)=>{
@@ -160,8 +183,10 @@ export function separates(b:Builder,image:CharacterAnalysis){
     const legRings=sections.slice(0,split);
     const [sy,sr,sz,sx,sd]=sections[split];
     legRings.push([sy,sr+.002,sz+.002,sx,sd],[sy,sr-.001,sz-.001,sx,sd]);
-    tube('trouser_'+side,[[.46,.047,.054,s*.047],...legRings],ivory,leg,detail,true,
-      (a,v)=>.0018*Math.cos(9*a+8*v)+.002*v*Math.sin(38*v+Math.sin(4*a)));
+    const root:Section[]=overshirt?[[.437,.034,.042,s*.044],[.464,.044,.052,s*.046]]:[[.46,.047,.054,s*.047]];
+    tube('trouser_'+side,[...root,...legRings],ivory,leg,detail,true,
+      (a,v)=>.0018*Math.cos(9*a+8*v)+.002*v*Math.sin(38*v+Math.sin(4*a))+
+        (overshirt?.007:0)*Math.max(0,-Math.cos(a))**2*(1-smooth(v/.22)));
     if(shorts)tube('body_shin_'+side,sections.slice(split-1,cut+1),b.skin,leg,detail);
     const boot=sections.slice(cut-1);
     boot[0]=[Math.min(ankle-.002,boot[1][0]-.004),boot[0][1]+.001,boot[0][2]+.001,boot[0][3],back(ankle)];

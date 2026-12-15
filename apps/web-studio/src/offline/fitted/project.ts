@@ -139,7 +139,27 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
     const depth=cloth&&sample&&!/^(trouser_|sleeve_)/.test(obj.name)?new Int8Array(width*height):undefined;
     const print=recover&&!backRef&&obj.name==='jacket_torso'?floralPrint(a,f,hints):undefined;
     const rearT=print?new Float32Array(width*height):undefined;
-    let covered=0,rejected=0;
+    let covered=0,rejected=0,admitted=0;
+    // Bilinear source sample vs. the mean of non-foreign taps; any foreign
+    // tap that shifts the sample by more than a small tolerance rejects it.
+    const fabricFootprint=(own:Uint8Array,x:number,y:number)=>{
+      const ix=Math.floor(x),iy=Math.floor(y),dx=x-ix,dy=y-iy;
+      const taps=[iy*w+ix,iy*w+ix+1,(iy+1)*w+ix,(iy+1)*w+ix+1];
+      const wt=[(1-dx)*(1-dy),dx*(1-dy),(1-dx)*dy,dx*dy];
+      const ref=[0,0,0];let n=0;
+      for(const t of taps){
+        if(!mask[t]||own[t]===14||own[t]===11||own[t]===2)continue;
+        for(let k=0;k<3;k++)ref[k]+=data[4*t+k];
+        n++;
+      }
+      if(!n)return false;
+      for(let k=0;k<3;k++){
+        let s=0;
+        for(let q=0;q<4;q++)s+=data[4*taps[q]+k]*wt[q];
+        if(Math.abs(s-ref[k]/n)>18)return false;
+      }
+      return true;
+    };
     // Semantic protection only on meshes known to be fabric. A continuous
     // sleeve_[LR] without a separate body_forearm_* carries painted skin
     // (short sleeves, Tripo meshes), so blocking it would erase real arms.
@@ -162,7 +182,10 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         const relX=(x+.5-f.axis)/bounds.h-f.shift((y+.5-bounds.y)/bounds.h);
         const relY=(y+.5-bounds.y)/bounds.h;
         if(protect&&owner&&relY>.15&&relY<.68&&blocked(owner,x,y,w)){
-          rejected++;return;
+          // Keep the skin leak guard on hanging sleeves. Elsewhere admit a
+          // texel when its bilinear footprint matches the fabric-owned taps.
+          if(sleeveFabric||(!fabricFootprint(owner,x,y)&&(!f.style.trousers||dz>.003))){rejected++;return;}
+          admitted++;
         }
         // Remove relief already represented by separate gems and cords.
         const side=relX>0?1:-1;
@@ -239,6 +262,8 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         });
       }
     }
+    // Snapshot observed texels; later fill/print passes must not alter them.
+    const observed=painted.slice(),observedRGB=rgba.slice();
     const coverage=new Uint32Array(32);
     const patches:number[]=[];
     for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -359,11 +384,20 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       const transfer=print(rgba,painted,width,rearT);
       if(transfer)obj.userData.completion={...transfer,evidence:hints?.evidence};
     }
-    if(rejected)obj.userData.materialGuard={rejected};
+    if(rejected||admitted)obj.userData.materialGuard={rejected,admitted};
     if(patch&&parts.has('robe_apron')&&/^(jacket_back_[LR]|jacket_torso|jacket_tail)$/.test(obj.name)){
       const texels=textureBack(patch,rgba,painted,width,height,!obj.name.startsWith('jacket_back_'));
       if(texels)obj.userData.completion={...obj.userData.completion,estimated:true,textureSource:'upper-cloth',texels};
     }
+    let restored=0,mismatch=0;
+    for(let i=0;i<observed.length;i++){
+      if(!observed[i])continue;
+      let diff=false;
+      for(let k=4*i;k<4*i+3;k++)if(rgba[k]!==observedRGB[k]){rgba[k]=observedRGB[k];diff=true;}
+      if(diff)restored++;
+      for(let k=4*i;k<4*i+3;k++)if(rgba[k]!==observedRGB[k]){mismatch++;break;}
+    }
+    obj.userData.observedGuard={covered,restored,verified:mismatch===0};
     const map=new THREE.DataTexture(rgba,width,height);
     map.colorSpace=THREE.SRGBColorSpace;
     map.magFilter=THREE.LinearFilter;
