@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.6 · Thử nghiệm phân lớp trang phục
+
+[Đo khoảng hở và kiểm tra giới hạn](docs/REPORT-v6-vigil-656.md). Trên ba mẫu áo dài, khoảng hở trung vị giữa tà ngoài và lớp lót đạt 17–18 mm. Tripo4 giữ 81,27/100 vì các mẫu áo ngắn không kích hoạt lớp tà mới.
+
+![Điểm V6.5.6](docs/benchmarks/v6.5.6-scores.png)
+
 ## V6.5.5 · Thử nghiệm góc nghiêng
 
 [Đánh giá và giới hạn](docs/REPORT-v6-vigil-655.md) · [Quy trình Costume4](docs/GUIDE-v1-vigil-costume4.md)

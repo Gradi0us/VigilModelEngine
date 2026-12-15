@@ -101,6 +101,30 @@ export function separates(b:Builder,image:CharacterAnalysis){
     return [f.shift(t)+radius*Math.sin(a),t-.003*v*Math.cos(4*a),
       (.061+.005*v+.002*Math.cos(16*a))*Math.cos(a)];
   },ivory,hips,.001);
+  // A knotted overshirt can continue well below the first belt edge.
+  // Confirm the cloth colour at several heights before extending its skirt.
+  const chestTone=sample(.265,-.037);
+  const support=Array.from({length:9},(_,i)=>sample(y+.06+i*.016,-.012))
+    .filter(rgb=>rgb&&chestTone&&Math.hypot(...rgb.map((v,k)=>v-chestTone[k]))<76).length;
+  if(b.spec?.details.belt==='knotted'&&support>=5&&end>y+.13){
+    const length=Math.min(end+.013,y+.255);
+    sheet('robe_apron',22,24,(u,v)=>{
+      const x=mix(-w*.62,w*.95,u)+.006*v;
+      const t=mix(y+.018,length-.048*u,v);
+      const z=.069+.011*v+.004*Math.sin(11*u+v*2)-.009*u*u;
+      return [f.shift(t)+x,t,z];
+    },ivory,hips,.0016);
+    for(const side of [-1,1]){
+      sheet('outer_robe_panel_'+(side>0?'L':'R'),18,20,(u,v)=>{
+        const q=side>0?u:1-u;
+        const t=mix(y+.018,length-.028+.025*q,v);
+        const angle=mix(.51+.24*v,1.78,q);
+        const flare=.006*v*Math.sin(q*11+side);
+        return [f.shift(t)+side*(w+.013+.024*v+flare)*Math.sin(angle),t,
+          (.082+.017*v+flare)*Math.cos(angle)+.01*(1-q)];
+      },ivory,hips,.0017);
+    }
+  }
   tube('trouser_seat',[[y+.012,w,.05],[.47,.091,.06],[mix(.47,end-.007,.5),.091,.056],[end-.007,.066,.043]],lining,hips,detail);
   for(const s of [-1,1]){
     const side=s>0?'L':'R';

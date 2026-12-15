@@ -1,5 +1,6 @@
 import {sectionDepth,materialLayer} from './layers';
 import {validateGrip} from './skinWeights';
+import {bindingOcclusion} from './occlusion';
 import {drape} from './drape';
 import {allocate} from './allocate';
 import type {HandScans} from './hands';
@@ -74,6 +75,7 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   b.group.userData.autoLOD=cfg.generateLODs!==false;
   allocate(b);
   displaceCloth(b.group,a,f,spec?.clothField);
+  if(cfg.detailRecovery!==false)bindingOcclusion(b);
   validateGrip(b.group);
   if(b.group.userData.grip?.passed===false)
     a.warnings.push('Tư thế gập ngón vượt ngưỡng biến dạng. Kiểm tra clip Hand_Grip trước khi dùng.');
@@ -91,6 +93,6 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
     }
   }
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.5.5',usedBackRef:!!backRef,measurements,gapRows};
+  b.group.userData.fit={version:'6.5.6',usedBackRef:!!backRef,measurements,gapRows};
   return b.group;
 }

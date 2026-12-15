@@ -65,7 +65,7 @@ export function conformLayers(b:Builder){
     m.geometry.computeBoundingSphere();
     surfaces.push(restPanel(m));
   }
-  const clearance=clamp((b.cfg.panelGapMm??10)/10,.8,1.6)*(b.spec?.details.frontLayers==='double'?.0065:b.spec?.details.frontLayers==='overlap'?.0056:.0048);
+  const clearance=clamp((b.cfg.panelGapMm??10)/10,.8,1.6)*(b.spec?.details.frontLayers==='double'?.011:b.spec?.details.frontLayers==='overlap'?.009:.0075);
   for(const side of ['L','R'])shapeBand('robe_trim_'+side,6,20,clearance,0);
   for(const side of ['R','L'])shapeBand('collar_'+side,6,36,clearance,.25);
   for(const obj of meshes){

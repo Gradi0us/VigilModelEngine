@@ -385,6 +385,12 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       m.roughnessMap=satin;
       obj.userData.weave={fabric:hints?.fabric??'unknown',estimated:true,grain,depthTexels:depth?.reduce((n,v)=>n+Number(v!==0),0)};
     }
-    m.emissiveMap=map;m.emissive.set(0xffffff);m.emissiveIntensity=cloth ? .32 : boot ? .28 : .21;
+    m.emissiveMap=map;m.emissive.set(0xffffff);
+    const layered=parts.has('robe_apron')&&/^(outer_robe_panel_|robe_|jacket_front_|collar_|shoulder_vest_|sleeve_drape_|jacket_tail)/.test(obj.name);
+    m.emissiveIntensity=layered ? .105 : cloth ? .32 : boot ? .28 : .21;
+    if(layered){
+      m.name=obj.name+' · '+m.name;
+      m.roughness=clamp(m.roughness+(/lining|inner/.test(obj.name)?.08:-.04),.34,.94);
+    }
   }
 }

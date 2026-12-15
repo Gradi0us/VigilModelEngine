@@ -30,6 +30,8 @@ export function sectionDepth(b:Builder){
 export function materialLayer(name:string){
   if(/^(seam_|sash_binding|robe_trim_|collar_)/.test(name))return 'binding';
   if(/^(jacket_|outer_robe|sleeve_|waist_sash)/.test(name))return 'outer';
+  if(/^robe_lining_/.test(name))return 'lining';
+  if(name==='robe_apron')return 'apron';
   if(/^(robe_|trouser_|bracer_)/.test(name))return 'inner';
   if(/^(body_|neck$|head_)/.test(name))return 'skin';
   if(/^(hair_|temple)/.test(name))return 'hair';

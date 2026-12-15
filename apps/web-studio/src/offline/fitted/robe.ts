@@ -92,9 +92,10 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
       const k=smooth((y-.21)/(B-.2));
       const rx=mix(R+.007,W+.009,k)*mix(.8,1,smooth(v*5));
       const a=mix(.465+.14*k,1.53,t);
-      const r=.002*Math.sin(a*17+v*4);
-      return [center(y)+side*(rx+r)*Math.sin(a),y,(.044+.017*smooth((y-.18)/.036)+.006*Math.sin(v*Math.PI)+r)*Math.cos(a)];
-    },ivory,chest,.0012);
+      const edge=(1-smooth(t*5))*Math.sin(Math.PI*v);
+      const r=.002*Math.sin(a*17+v*4)+edge*.0025;
+      return [center(y)+side*(rx+r)*Math.sin(a),y,(.044+.017*smooth((y-.18)/.036)+.010*Math.sin(v*Math.PI)+r)*Math.cos(a)+.005*edge];
+    },ivory,chest,.0018);
     sheet('robe_trim_'+s,6,20,(u,v)=>{
       const t=dir(u),y=mix(.161+.011*t,B+.013,v);
       const base=mix(f.shoulder*.397,W*.83,smooth(v));
@@ -143,9 +144,11 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
     const end=.883-.035*t-.01*Math.sin(4*t)-.021*t*t;
     const y=mix(B+.007,end,v);
     const r=mix(.026,.056,v),x=t*r;
-    const dr=(.0025+.003*v)*Math.sin(4*Math.PI*u+v)+.0019*Math.sin(11*u+1);
+    const curl=(1-smooth((1-Math.abs(t))/.21))*v*v;
+    const dr=(.0014+.003*v)*Math.sin(4*Math.PI*u+v*1.9)+.0019*Math.sin(11*u+1)
+      +.004*curl+.003*Math.sin(Math.PI*v);
     return [center(y)+x-.006*v,y,mix(.065,.099,v)-.01*t*t+dr];
-  },ivory,skirt,.0011);
+  },ivory,skirt,.0016);
   for(const side of [-1,1]){
     const s=side>0?'L':'R';
     const weight:Influence=(_,y)=>['cloth_hem_'+s,'cloth_skirt_'+s,smooth((y-.36)/.44)];
@@ -155,16 +158,24 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
         const end=layer===0?.79+.068*smooth(u*4):.67+.132*smooth(u*2.9)+.023*Math.sin(Math.PI*u);
         const y=mix(beltY-.019,end,v);
         const expand=clamp((y-beltY)/.474,0,1);
-        const start=layer===0?(.449-.145*v)*open:(.84+.31*fall)*open;
+        // The lining falls nearly vertically. The outer edge peels away
+        // diagonally with a separate fold direction and a rolled free lip.
+        const start=layer===0?(.424-.092*v+.037*Math.sin(v*5+side))*open:
+          (.58+.34*fall+.058*Math.sin(v*4+side))*open;
         const a=mix(start,Math.PI-.003,u);
-        const dr=wave(a+side*.05,v)*(.25+.46*v)+.004*Math.sin(18*a+1.6*v)*Math.max(0,-Math.cos(a))*v;
-        const rx=mix(W+.001,H*.942,expand)+gap*(layer+1)+dr;
-        const rz=mix(.057,.101,expand)+gap*(layer+1)+dr;
-        return [center(y)+side*rx*Math.sin(a), y+.008*fall*Math.sin(a*9+side),
-          rz*Math.cos(a)+.004*(1-u)];
+        const unpin=smooth(v/.26),lip=1-smooth(u/.105);
+        const back=Math.max(0,-Math.cos(a));
+        const phase=layer?12*a-3.8*v+side*.85:19*a+2*v+side*.23;
+        const ripple=(layer?.0046:.0028)*Math.sin(phase)+.0016*Math.cos(phase*2.2+v);
+        const roll=lip*(layer?.009:.004)*(.52+.48*fall);
+        const dr=unpin*(ripple*(.38+.62*v)+roll+.003*back*v*Math.cos(9*a-3*v));
+        const rx=mix(W+.001,H*(layer?.94:.903),expand)+gap*(layer+1)+dr;
+        const rz=mix(.057,layer?.109:.096,expand)+gap*(layer+1)+dr;
+        return [center(y)+side*rx*Math.sin(a), y+fall*(layer?.009:.005)*Math.sin(a*9+side+layer),
+          rz*Math.cos(a)+.004*(1-u)+unpin*lip*(layer?.009:.004)];
       };
       const mirror=(u:number)=>side===1?u:1-u;
-      sheet((layer?'outer_robe_panel_':'robe_lining_')+s,detail,19,(u,v)=>at(mirror(u),v),layer?ivory:trim,weight,.0012);
+      sheet((layer?'outer_robe_panel_':'robe_lining_')+s,detail,19,(u,v)=>at(mirror(u),v),layer?ivory:trim,weight,layer?.002:.0015);
       if(!layer)sheet('robe_jade_border_'+s,5,23,(u,v)=>{
         const [x,y,z]=at(.042*mirror(u),v);
         return [x+side*.001,y+.004*v,z+.0018];
