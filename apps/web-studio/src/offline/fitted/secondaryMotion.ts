@@ -1,14 +1,15 @@
 import * as T from 'three';
 const smooth=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp;
-const rows=13;
-const step=.055;
+const rows=17;
+const step=.04125;
 const top=1.63;
-const strands=6;
+const strands=16;
 const rowY=(j:number)=>top-step*j;
 function bundle(name:string){
   if(name==='hair_ponytail')return 0;
   if(!name.startsWith('hair_back_lock_'))return -1;
-  return 1+clamp(Math.floor((Number(name.slice(15))+6)*5/13),0,4);
+  const i=Number(name.slice(15));
+  return 1+5*Math.floor(i/17)+Math.floor(i%17*5/17);
 }
 
 // Periodic damped oscillator. Settle several cycles before baking the last one.
@@ -29,7 +30,7 @@ function spring(input:number[],seconds:number,rate:number,limit:number){
 type Mesh=T.SkinnedMesh;
 function poseSamples(group:T.Group,clip:T.AnimationClip,chest:T.Bone,back:Mesh[]){
   const mixer=new T.AnimationMixer(group);
-  const n=40,dt=clip.duration/n;
+  const n=Math.max(64,Math.ceil(clip.duration*72)),dt=clip.duration/n;
   const inv=new T.Matrix4(),p=new T.Vector3();
   const head=group.getObjectByName('head')!;
   const rest=chest.getWorldPosition(new T.Vector3());
@@ -91,11 +92,11 @@ export function secondaryMotion(group:T.Group,gain=1){
         const y=p.getY(i),x=p.getX(i),z=p.getZ(i);
         const fall=smooth(top-y,0,.35);
         // Fan out the tips and keep the inner volume behind the shoulder line.
-        const gap=k===0?0:.009+.009*(k%2);
+        const gap=k===0?0:.005+.008*Math.floor((k-1)/5);
         const depth=-.176-gap-.059*smooth(1.27-y,0,.22);
         const dz=Math.min(z,depth+.42*(z+.142));
-        const spread=k===0?0:(k-3)*.009;
-        const edge=k===0?.05:.34;
+        const spread=k===0?0:((k-1)%5-2)*.004;
+        const edge=k===0?.03:.28;
         p.setXYZ(i,x*(1+edge*fall)+spread*fall,y,T.MathUtils.lerp(z,dz,smooth(top-y,0,.132)));
         const row=clamp((top-y)/step,0,rows-1);
         const j=Math.min(rows-2,Math.floor(row)),f=row-j,id=first+k*rows+j;
@@ -176,17 +177,22 @@ export function secondaryMotion(group:T.Group,gain=1){
     const {frames,acc,times}=poseSamples(group,clip,chest,hair.length?back:[]);
     const effort=clip.name==='Run_Cycle'?1:clip.name==='Jump_Cycle'?.95:clip.name==='Idle_Breathing'?.08:.52;
     if(hair.length)for(let k=0;k<strands;k++)for(let j=0;j<rows;j++){
-      const free=smooth(j,0,10);
+      const free=smooth(j,0,16);
       const b=bones[first+k*rows+j];
-      const rate=26-15*free+k*.83;
-      const x=spring(frames.map(({turn},i)=>-.002*acc[i].x-.22*turn.z-.12*turn.y),clip.duration,rate,.072);
-      const z=spring(frames.map(({turn},i)=>-.002*acc[i].z-.08*turn.x-.004*acc[i].y),clip.duration,rate,.095);
+      const layer=Math.max(0,Math.floor((k-1)/5)),lane=k?(k-1)%5-2:0;
+      const rate=28-14*free+layer*1.1+lane*.55;
+      const x=spring(frames.map(({turn},i)=>-.0013*acc[i].x-.15*turn.z-.08*turn.y),clip.duration,rate,.048);
+      const z=spring(frames.map(({turn},i)=>-.0012*acc[i].z-.04*turn.x-.0016*acc[i].y),clip.duration,rate,.048);
+      const wind=clip.name==='Run_Cycle'?1:clip.name==='Walk_Cycle'?.29:0;
       const values=times.flatMap((_,i)=>{
         const t=i%frames.length;
-        const dx=free*gain*(x[t]+(k===0?0:(k-3)*.007*effort));
-        const dz=free*gain*(z[t]-.052*effort);
-        const ceiling=frames[t].rear[j]-.012-tips[k][j];
-        return [b.position.x+dx,b.position.y+free*Math.abs(dz)*.27,b.position.z+Math.min(dz,ceiling)];
+        const phase=2*Math.PI*(t/frames.length-.42*free-.056*layer-.026*lane);
+        const flutter=Math.sin(phase*2+lane*.34);
+        const dx=free*gain*(x[t]+effort*(lane*.009+.032*Math.sin(phase)+.008*flutter));
+        const dz=free*gain*(z[t]-.031*effort-wind*(.138+.018*layer)+effort*.024*flutter);
+        const ceiling=frames[t].rear[j]-.013-tips[k][j];
+        const lift=(dx*dx+dz*dz)/Math.max(.16,1.7*j*step);
+        return [b.position.x+dx,b.position.y+lift,b.position.z+Math.min(dz,ceiling)];
       });
       clip.tracks.push(new T.VectorKeyframeTrack(b.name+'.position',times,values));
     }
@@ -204,6 +210,15 @@ export function secondaryMotion(group:T.Group,gain=1){
         }
       }
     }
+    // Filter the periodic contact envelope in time, including the loop seam.
+    if(hair.length)for(const tr of clip.tracks.slice(-strands*rows)){
+      const n=frames.length,src=tr.values.slice();
+      for(let i=0;i<=n;i++){
+        let sum=0;
+        for(let d=-4;d<=4;d++)sum+=(5-Math.abs(d))*src[((i+d+n)%n)*3+2];
+        tr.values[i*3+2]=Math.min(src[i*3+2],sum/25);
+      }
+    }
     for(const {id,kind,side} of attachments){
       const wrap=kind==='wrap',temple=kind==='temple';
       const input=frames.map(({turn},i)=>-.018*acc[i].x-.35*turn.z-.16*turn.y);
@@ -217,5 +232,5 @@ export function secondaryMotion(group:T.Group,gain=1){
       clip.tracks.push(new T.QuaternionKeyframeTrack(bones[id].name+'.quaternion',times,vals));
     }
   }
-  group.userData.secondary={tresses:hair.length?strands:0,attachments:attachments.length,method:'baked-spring'};
+  group.userData.secondary={tresses:hair.length?strands:0,attachments:attachments.length,method:'flow-14',gain};
 }

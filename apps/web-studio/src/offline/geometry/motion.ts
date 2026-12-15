@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { withStanceIK } from './stance';
 
 // Procedural locomotion clips for the characterRig() skeleton (rig.ts).
 // Conventions (rest pose has identity rotations, so local axes = world axes):
@@ -224,6 +225,10 @@ const jumpHeight = (p: number, ground: number) => {
   return (1 - a) * (ground + 0.08 * jumpToe(p)) + a * (0.96 + (9.81*(1.6*.28)**2/8) * 4 * f * (1 - f));
 };
 
+// V6.5.14: planted stance foot (both primaries plant while sin(u) > 0; IK blends out at contact edges).
+const walkStance = withStanceIK(walkPrimary, { offsets: SIDES, contact: 0.5 });
+const runStance = withStanceIK(runPrimary, { offsets: SIDES, contact: 0.5 });
+
 function withSecondary(primary: (p: number) => Pose, lag: number, gain: number) {
   return (p: number): Pose => {
     const out = primary(p);
@@ -234,8 +239,8 @@ function withSecondary(primary: (p: number) => Pose, lag: number, gain: number) 
 
 export function movementClips(sway=1): THREE.AnimationClip[] {
   const clips = [
-    sample('Walk_Cycle', 1.1, withSecondary(walkPrimary, 0.06, 1)),
-    sample('Run_Cycle', 0.7, withSecondary(runPrimary, 0.08, 0.8)),
+    sample('Walk_Cycle', 1.1, withSecondary(walkStance, 0.06, 1)),
+    sample('Run_Cycle', 0.7, withSecondary(runStance, 0.08, 0.8)),
     sample('Climb_Cycle', 1.8, withSecondary(climbPrimary, 0.05, 0.6)),
     sample('Squat_Test', 2.4, withSecondary(squatPrimary, 0.04, 0.5)),
     sample('Jump_Cycle', 1.6, withSecondary(jumpPrimary, 0.05, 0.7), 41, jumpHeight),

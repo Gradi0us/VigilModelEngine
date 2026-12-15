@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.14 · Tóc ba lớp và tiếp đất khi chạy
+
+[Checklist, số đo và giới hạn](docs/REPORT-v6-vigil-6514.md) · 51 lọn tóc dài, 6 kênh biểu cảm và mô phỏng bổ sung khi phát trong Studio.
+
+![Vigil Engine V6.5.14](docs/benchmarks/v6.5.14-flow.png)
+
 ## V6.5.13 · Chuyển động tóc, mặt, vai và phụ kiện
 
 [Checklist và kết quả trên GLB](docs/REPORT-v6-vigil-6513.md) · Tách chuyển động tóc dài, thêm clip nhảy, chớp mắt và điều chỉnh tay áo theo thân. Cần dựng mới để nhận đủ các kênh chuyển động.

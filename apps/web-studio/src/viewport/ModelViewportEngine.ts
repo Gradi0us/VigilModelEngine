@@ -1,3 +1,4 @@
+import { FlowDynamics } from './FlowDynamics';
 import {movementClips} from '../offline/geometry/motion';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -434,6 +435,7 @@ export class ModelViewportEngine {
     this.lastTelemetry=performance.now();
   };
 
+  private flow?:FlowDynamics;
   private tick = (): void => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.tick);
@@ -441,8 +443,12 @@ export class ModelViewportEngine {
     const elapsed=this.clock.getDelta();
     const dt=Math.min(elapsed,0.1);
 
-    if (this.canonicalPose !== 'rest') this.applyCanonicalPose();
-    else if (this.mixer && this.playing) this.mixer.update(elapsed * this.speed);
+    if (this.canonicalPose !== 'rest') {this.flow?.reset();this.applyCanonicalPose();}
+    else if (this.mixer && this.playing && this.speed>0) {
+      this.flow?.restore();
+      this.mixer.update(elapsed * this.speed);
+      if(this.activeAction?.isRunning())this.flow?.update(elapsed*this.speed,this.activeClipName);
+    }
     // User slider overrides win over animated morph tracks.
     if (this.morphOverrides.size) this.applyMorphOverrides();
 
@@ -557,6 +563,7 @@ export class ModelViewportEngine {
     this.lod.clear();
     this.lodReady=false;
     if (!this.model) return;
+    this.flow?.reset();this.flow=undefined;
     this.mixer?.stopAllAction();
     if (this.model) this.mixer?.uncacheRoot(this.model);
     this.mixer = null;
@@ -686,6 +693,7 @@ export class ModelViewportEngine {
           root.getObjectByName(track.name.split('.')[0]) instanceof THREE.Bone))this.clips.push(clip);
       }
     }
+    this.flow=new FlowDynamics(root);
     this.mixer = new THREE.AnimationMixer(root);
     this.applyVisibility();
     this.applyShadingMode(this.shadingMode);
@@ -1225,6 +1233,7 @@ export class ModelViewportEngine {
       return;
     }
     if (this.activeClipName === name && this.activeAction) return;
+    this.flow?.restore();
     const next = this.mixer.clipAction(clip);
     next.reset();
     next.setLoop(this.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
@@ -1250,6 +1259,7 @@ export class ModelViewportEngine {
 
   seekTime(t: number): void {
     if (!this.mixer || !this.activeAction) return;
+    this.flow?.reset();
     const dur = this.activeAction.getClip().duration;
     this.activeAction.enabled = true;
     this.activeAction.paused = false;

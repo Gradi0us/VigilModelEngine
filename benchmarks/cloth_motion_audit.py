@@ -74,13 +74,14 @@ def audit(path, step):
         if clip['name'] not in ('Walk_Cycle','Run_Cycle','Climb_Cycle','Squat_Test','Jump_Cycle'): continue
         rows=[]
         for k in np.arange(0,40,step):
-            k0=int(k)
-            t=float(k-k0)
             pose={}
             for channel in clip['channels']:
                 if channel['target']['path']=='weights':continue
                 sm=clip['samplers'][channel['sampler']]
-                assert len(arr(sm['input']))==41
+                keys=arr(sm['input'])[:,0]
+                at=k*keys[-1]/40
+                k0=min(len(keys)-2,max(0,int(np.searchsorted(keys,at,'right'))-1))
+                t=float((at-keys[k0])/(keys[k0+1]-keys[k0]))
                 a,b=arr(sm['output'])[k0:k0+2]
                 if t and channel['target']['path']=='rotation':
                     q=Quaternion((a[3],*a[:3])).slerp(Quaternion((b[3],*b[:3])),t)

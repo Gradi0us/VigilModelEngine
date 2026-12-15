@@ -98,6 +98,7 @@ export function fittedHead(b:Builder,scan:Portrait){
   map.minFilter=THREE.LinearMipmapLinearFilter;
   map.generateMipmaps=true;
   map.needsUpdate=true;
+  fibers.roughness=.48;
   fibers.map=map;
   fibers.color.set(0xffffff);
   const locks=(a:number,v:number)=>{
@@ -163,23 +164,31 @@ export function fittedHead(b:Builder,scan:Portrait){
   }
   if(f.style.flowing){
     const arc=b.spec?.details.locks==='curly'?3:b.spec?.details.locks==='wavy'?2:1;
-    for(let i=-6;i<=6;i++){
-      const offset=i/6;
-      const end=.382+.031*(1-Math.abs(offset))+.018*Math.sin(i*8);
-      const strand=sheet('hair_back_lock_'+i,8,26,(u,v)=>{
-        const t=v*v*(3-2*v),a=tau*u,base=1-.44*t;
-        const wave=.0029*arc*Math.sin(v*10+i*.72)+.009*Math.sin(7*v+.5*i)*v*v;
-        const radius=(.0038+.0008*Math.sin(5*i))*Math.min(1,(1-v)*6);
-        return [x+offset*w*.83*base+wave+t*.008+radius*Math.sin(a),
-          mix(chin-.042,end,v),-.047-.053*smooth(v*1.56)+.009*offset**2+.004*Math.sin(8*v+i*.76)+radius*Math.cos(a)];
+    // Stagger three overlapping veils. A short nape fills the hairline,
+    // leaving the moving length entirely made of tapered locks.
+    for(let i=0;i<51;i++){
+      const layer=Math.floor(i/17),lane=i%17,offset=(lane-8+.28*(layer-1))/8;
+      const phase=i*2.39996;
+      const end=.428-.054*offset**2-.021*layer+.022*Math.sin(phase);
+      const strand=sheet('hair_back_lock_'+i,8,38,(u,v)=>{
+        const t=smooth(v),a=tau*u+.36*Math.sin(6*v+phase);
+        const wave=(.0022*arc*Math.sin(v*8+offset*4+layer)+.006*Math.sin(8*v+phase)*v)*t;
+        const taper=1-.26*t-.71*smooth((v-.54)/.46);
+        const emergence=smooth(v*6);
+        const radius=(.0049-.00084*layer+.0008*Math.sin(phase))*taper*(.14+.86*emergence);
+        const rootWidth=.55+.3*emergence;
+        const curl=.008*Math.sin(v*9+phase)*t;
+        const start=chin-.064+.009*Math.cos(phase);
+        return [x+offset*w*(rootWidth-.19*t)+wave+.006*t+radius*Math.sin(a),
+          mix(start,end,v),-.023-.020*emergence-.049*smooth(v*1.65)+.008*offset**2
+          -layer*(.004+.004*t)*emergence+curl+radius*.77*Math.cos(a)];
       },fibers,rigid('hair_pony'),0,false);
       strand.userData.inferred=true;
     }
     tube('hair_ponytail',[
-      [cy,w*.64,.014,x,-.031],[chin-.015,w*.83,.018,x,-.038],
-      [chin+.036,w*.91,.019,x,-.046],[.21,w*.79,.017,x,-.062],
-      [.278,w*.71,.014,x,-.079],[.35,w*.46,.012,x+.004,-.086],
-      [.38,w*.26,.008,x+.006,-.091],[.404,.001,.002,x+.009,-.096]
+      [cy,w*.64,.014,x,-.031],[chin-.03,w*.82,.017,x,-.038],
+      [chin,w*.76,.015,x,-.046],[chin+.024,w*.55,.008,x,-.057],
+      [chin+.049,w*.22,.003,x,-.067],[chin+.06,.001,.001,x,-.071]
     ],fibers,rigid('hair_pony'),detail*2,false,(a,v)=>.0012*Math.sin(a*16+v*5)*(1-v));
   }
   const isBun=f.style.bun;

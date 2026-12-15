@@ -15,7 +15,7 @@ for(const file of files){
   const names=g.nodes.map(n=>n.name),hair=names.includes('hair_ponytail');
   const counts={};
   const face=g.nodes.find(n=>n.name==='head_face');
-  assert.deepEqual(g.meshes[face.mesh].extras.targetNames,['Blink','JawRelax','BrowLift']);
+  assert.deepEqual(g.meshes[face.mesh].extras.targetNames,['Blink','JawRelax','BrowLift','CheekLift','LipCorner','Squint']);
   for(const name of ['Idle_Breathing','Walk_Cycle','Run_Cycle','Climb_Cycle','Squat_Test','Jump_Cycle']){
     const anim=g.animations.find(x=>x.name===name);
     const tracks=new Map();
@@ -36,12 +36,12 @@ for(const file of files){
     }
     for(const n of names.filter(n=>n?.startsWith('inertia_'))){
       const v=tracks.get(n+'.rotation');
-      assert.ok(v&&v.length===164,n);
+      assert.ok(v&&v.length>=260,n);
       if(name==='Run_Cycle')assert.ok(v.some((x,i)=>Math.abs(x-v[i%4])>1e-5),n);
     }
     const f=tracks.get('head_face.weights');
-    assert.ok(f.some((v,i)=>i%3===1&&v>.07));
-    if(name==='Idle_Breathing')assert.ok(f.some((v,i)=>i%3===0&&v>.9));
+    assert.ok(f.some((v,i)=>i%6===1&&v>.07));
+    if(name==='Idle_Breathing')assert.ok(f.some((v,i)=>i%6===0&&v>.9));
     if(name!=='Idle_Breathing')assert.ok([...tracks.keys()].some(n=>n.startsWith('digit_')));
     counts[name]=tracks.size;
   }

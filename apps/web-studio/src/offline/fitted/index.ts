@@ -101,6 +101,6 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   secondaryMotion(b.group,cfg.enableClothSim===false?0:cfg.clothMotion??1);
   facialMotion(b.group);
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.5.13',usedBackRef:!!backRef,measurements,gapRows};
+  b.group.userData.fit={version:'6.5.14',usedBackRef:!!backRef,measurements,gapRows};
   return b.group;
 }
