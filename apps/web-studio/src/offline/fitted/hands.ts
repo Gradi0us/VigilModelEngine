@@ -20,7 +20,7 @@ export async function scanHands(file:File,url:string,a:CharacterAnalysis):Promis
   }finally{w.terminate();}
 }
 
-export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number,wx:number,wrist:number,fallback=false):void{
+export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number,wx:number,wrist:number,fallback=false,reach=0,stable=false):void{
   const side=s>0?'L':'R',d=b.spec?.details;
   const pose=fallback?'relaxed':s>0?d?.rightPose:d?.leftPose,glove=(s>0?d?.rightCover:d?.leftCover)==='glove';
   const {h,skin,ivory,piece}=b;
@@ -33,7 +33,7 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
   const usable=points?.length===21&&Math.abs(points[0].x-wx)<.047&&Math.abs(points[0].y-wrist)<.046;
   const measured=usable?points:undefined;
   const scale=measured?clamp(.073/measured[12].distanceTo(measured[0]),.76,1.24):1;
-  const wristPoint=new THREE.Vector3(wx*h,(1-wrist)*h,.021*h);
+  const wristPoint=new THREE.Vector3(wx*h,(1-wrist)*h,(.021-reach)*h);
   const relaxedSide=b.f.style.trousers&&!measured&&(!pose||pose==='relaxed');
   const size=(relaxedSide?1.035:.945)*(measured?clamp(measured[12].distanceTo(measured[0])/.08,.91,1.09):1);
   const unit=h/1800*size;
@@ -54,6 +54,12 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
           y+length*t-(bend-.64)*16*t*t,4-.008*x*x+5*t-27*bend*t*t);
       if(measured){
         const target=measured[1+4*i+j].clone().sub(measured[0]).multiplyScalar(1800*scale);
+        if(!stable)target.applyAxisAngle(axis,-roll);
+        if(j>0&&!stable){
+          const lengthPx=measured[1+4*i+j].distanceTo(measured[4*i+j])*1800*scale;
+          const expected=length*[0,.45,.315,.235][j];
+          q.y+=clamp(lengthPx-expected,-4,4)*.38;
+        }
         q.x+=clamp(target.x*s-q.x,-6,6)*(.1+.53*t);
         q.y+=clamp(target.y-q.y,-11,11)*(.12+.55*t);
         q.z+=clamp(target.z*.43-q.z,-12,12)*(.15+.52*t);
@@ -102,10 +108,24 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
   try{g=skinSurface(field,measured||pose==='spread'||pose==='curled'?1.91:1.91*.955);}
   catch(error){
     if(fallback)throw error;
+    if(measured&&!stable)return buildHand(b,a,scans,s,wx,wrist,false,reach,true);
     a.warnings.push('Lưới tay tự giao. Đã thay bằng dáng tay thả lỏng.');
-    return buildHand(b,a,{},s,wx,wrist,true);
+    return buildHand(b,a,{},s,wx,wrist,true,reach);
   }
   for(const {joints,ids} of digits)ids.forEach((id,j)=>b.joint(id,normalise(joints[j]).toArray(),j?ids[j-1]:palmId));
+  for(const {ids,joints,r,name} of digits){
+    for(const [j,id] of ids.entries()){
+      const bone=b.group.getObjectByName(id)!;
+      const flex=new THREE.Vector3(1,0,name==='thumb'?s*.62:0).applyAxisAngle(axis,roll);
+      const direction=normalise(joints[j+1]).sub(normalise(joints[j])).normalize();
+      flex.addScaledVector(direction,-direction.dot(flex)).normalize();
+      bone.userData.flexAxis=flex.toArray();
+      if(j===2){
+        bone.userData.tip=normalise(joints[3]).sub(normalise(joints[2])).toArray();
+        bone.userData.pad=r*unit*.83;
+      }
+    }
+  }
   const p=g.getAttribute('position'),idx=g.index!;
   // Relax sampling artefacts without flattening knuckles.
   const sum=new Float32Array(p.count*3),degree=new Uint16Array(p.count);
@@ -128,7 +148,9 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
             delta.addScaledVector(seg.v,-u);
             if(delta.lengthSq()>=nearest)continue;
             nearest=delta.lengthSq();offset=delta;
-            amount=(seg.j===2?.045:-.043)*Math.sin(Math.PI*u)**2;
+            const fold=Math.exp(-((u-.86)**2)/.004);
+            amount=(seg.j===2?.084:-.057)*Math.sin(Math.PI*u)**2
+              -(delta.z<0&&seg.j<2?.075:0)*fold;
           }
           v.addScaledVector(offset,amount*smooth((v.y-74)/12));
         }
@@ -170,7 +192,7 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
     return [ids[k-1],ids[k],smooth((j+along-k+.34)/.68)];
   },false);
   skinWeights(g);
-  palm.userData.handFit={source:fallback?'anatomy':measured?'landmarks':pose&&pose!=='hidden'?'gemma':'anatomy',pose,glove,digits:5};
+  palm.userData.handFit={source:fallback?'anatomy':measured?'landmarks':pose&&pose!=='hidden'?'gemma':'anatomy',pose,glove,digits:5,stable};
   if(glove)return;
   const nail=skin.clone();nail.color.lerp(new THREE.Color('#f5c5b5'),.26);nail.roughness=.37;
   for(const {joints,ids,r,name} of digits){
@@ -179,9 +201,9 @@ export function buildHand(b:Builder,a:CharacterAnalysis,scans:HandScans,s:number
     normal.addScaledVector(dir,-normal.dot(dir)).normalize();
     const across=new THREE.Vector3().crossVectors(dir,normal).normalize();
     const ell=new THREE.SphereGeometry(1,16,10);
-    ell.scale(r*unit*.57,r*unit*.85,r*unit*.14);
+    ell.scale(r*unit*.635,r*unit*.91,r*unit*.115);
     ell.applyMatrix4(new THREE.Matrix4().makeBasis(across,dir,normal));
-    end.addScaledVector(dir,-r*unit*.54).addScaledVector(normal,r*unit*.73);
+    end.addScaledVector(dir,-r*unit*.54).addScaledVector(normal,r*unit*.76);
     piece('nail_'+side+'_'+name,ell.translate(end.x,end.y,end.z),nail,rigid(ids[2]),false);
   }
 }

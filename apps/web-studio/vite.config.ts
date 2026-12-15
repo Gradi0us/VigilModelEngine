@@ -20,7 +20,10 @@ for (const variant of ['internal','nosimd_internal']) {
   }
 }
 
+const gemmaPort = Number(process.env.VIGIL_ENGINE_PORT || 8787);
+if (!Number.isInteger(gemmaPort) || gemmaPort < 1 || gemmaPort > 65535) throw Error('Invalid VIGIL_ENGINE_PORT');
 export default defineConfig({
+  define: { __VIGIL_GEMMA_PORT__: JSON.stringify(gemmaPort) },
   plugins: [react(), tailwindcss(), offlineStudio()],
   server: {
     port: 5190,

@@ -128,13 +128,15 @@ export function portraitMesh(scan:Scan) {
     neighbours[id].add(next);
     neighbours[next].add(id);
   });
+  const detail=THREE.MathUtils.smoothstep(Math.abs(p[454].x-p[234].x)*scan.span,30,95);
+  const features=new Set([1,2,4,5,6,13,14,17,19,33,61,98,133,145,159,263,291,327,362,374,386]);
   for(let pass=0;pass<3;pass++){
     const depth=points.map(q=>q.z);
     neighbours.forEach((ids,i)=>{
       if(!ids.size || rim.includes(i)) return;
       let sum=0;
       ids.forEach(id=>sum+=depth[id]);
-      points[i].z=THREE.MathUtils.lerp(depth[i],sum/ids.size,.48);
+      points[i].z=THREE.MathUtils.lerp(depth[i],sum/ids.size,.48-detail*(features.has(i)?.34:.12));
     });
   }
   const geometry=new THREE.BufferGeometry().setFromPoints(points);

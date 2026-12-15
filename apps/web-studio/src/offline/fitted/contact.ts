@@ -1,3 +1,4 @@
+import {restPanel} from './layers';
 import * as THREE from 'three';
 import {type Builder} from './builder';
 import {clamp,smooth} from './measure';
@@ -10,7 +11,7 @@ export function conformLayers(b:Builder){
   const surfaces:THREE.Mesh[]=[];
   for(const item of meshes){
     if(/^(neck$|body_torso|robe_inner_tunic|robe_yoke|shoulder_vest|jacket_front)/.test(item.name))
-      surfaces.push(item);
+      surfaces.push(restPanel(item));
   }
   // Tuck the panels under the elliptical sash, including the back where
   // the reference image cannot tell us which layer is on top.
@@ -62,7 +63,7 @@ export function conformLayers(b:Builder){
     }
     m.geometry.computeVertexNormals();
     m.geometry.computeBoundingSphere();
-    surfaces.push(m);
+    surfaces.push(restPanel(m));
   }
   const clearance=clamp((b.cfg.panelGapMm??10)/10,.8,1.6)*(b.spec?.details.frontLayers==='double'?.0065:b.spec?.details.frontLayers==='overlap'?.0056:.0048);
   for(const side of ['L','R'])shapeBand('robe_trim_'+side,6,20,clearance,0);

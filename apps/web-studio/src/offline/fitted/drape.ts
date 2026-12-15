@@ -1,3 +1,4 @@
+import {restPanel} from './layers';
 import * as THREE from 'three';
 import type {Builder} from './builder';
 
@@ -14,7 +15,7 @@ export function drape(b:Builder){
   for(const {name,n,k,g} of b.grids){
     if(!/^(robe_inner_skirt|robe_apron|robe_lining_|outer_robe_panel_|jacket_tail|sleeve_drape_)/.test(name))continue;
     const obj=b.group.getObjectByName(name) as THREE.Mesh;
-    if(name==='robe_inner_skirt'){surfaces.push(obj);continue;}
+    if(name==='robe_inner_skirt'){surfaces.push(restPanel(obj));continue;}
     const p=g.attributes.position,w=n+1,N=w*(k+1);
     const base=Array.from({length:N},(_,i)=>new THREE.Vector3().fromBufferAttribute(p,i));
     const pts=base.map(v=>v.clone()),mass=base.map((_,i)=>Math.min(1,(k-Math.floor(i/w))*.38));
@@ -68,7 +69,7 @@ export function drape(b:Builder){
       for(let j=i;j<p.count;j+=N)p.setXYZ(j,p.getX(j)+change.x,p.getY(j)+change.y,p.getZ(j)+change.z);
     }
     g.computeVertexNormals();g.computeBoundingSphere();
-    if(name.startsWith('robe_lining_'))surfaces.push(obj);
+    if(name.startsWith('robe_lining_'))surfaces.push(restPanel(obj));
     stats.push({name,contacts});
   }
   b.group.userData.drape=stats;

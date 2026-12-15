@@ -63,8 +63,8 @@ export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit) 
     group.add(mesh);
     return mesh;
   }
-  function track(id:string, angles:number[], duration:number) {
-    const values=angles.flatMap(angle=>new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),angle).toArray());
+  function track(id:string, angles:number[], duration:number,axis=new THREE.Vector3(1,0,0)) {
+    const values=angles.flatMap(angle=>new THREE.Quaternion().setFromAxisAngle(axis,angle).toArray());
     return new THREE.QuaternionKeyframeTrack(id+'.quaternion',angles.map((_,i)=>i*duration/(angles.length-1)),values);
   }
   const walk = [];
@@ -90,7 +90,8 @@ export function characterRig(group: THREE.Group, shoulder: number, fit?:RigFit) 
     for(const child of group.children)if(child instanceof THREE.SkinnedMesh)child.bind(complete,new THREE.Matrix4());
     const curl=bones.filter(b=>b.name.startsWith('digit_')).map(b=>{
       const angle=b.name.includes('thumb')?.32:b.name.endsWith('_1')?.94:.58;
-      return track(b.name,[0,-.09,angle,angle,0],2.4);
+      const axis=new THREE.Vector3().fromArray(b.userData.flexAxis??[1,0,0]).normalize();
+      return track(b.name,[0,-.09,angle,angle,0],2.4,axis);
     });
     group.animations.push(new THREE.AnimationClip('Hand_Grip',2.4,curl));
   }

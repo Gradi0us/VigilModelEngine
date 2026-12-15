@@ -1,3 +1,4 @@
+import {gemmaEndpoint} from './gemmaEndpoint';
 import type {DetailSpec} from './regalia';
 
 const profiles=new WeakMap<File,Promise<DetailSpec>>();
@@ -12,7 +13,7 @@ export async function profileFor(file:File,previous?:File){
       if(previous.size>512*1024) throw Error('Gemma JSON > 512 KB');
       spec=JSON.parse(await previous.text());
     }else{
-      const response=await fetch('http://127.0.0.1:8787/api/gemma/details',{
+      const response=await fetch(gemmaEndpoint+'details',{
         method:'POST',body:file,signal:AbortSignal.timeout(1020000)
       }).catch(()=>{throw Error('Không kết nối được Gemma. Mở Engine API hoặc chọn JSON đã quét.');});
       spec=await response.json();

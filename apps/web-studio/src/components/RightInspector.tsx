@@ -273,7 +273,7 @@ function GenerateTab() {
       <Section title={t('Cấu hình', 'Configuration')}>
         <div className="space-y-2">
           {offline && <>
-            <Toggle label="V6.2 · Gemma Vision" checked={!!gemma} onChange={setGemma} />
+            <Toggle label="V6.3 · Gemma Vision" checked={!!gemma} onChange={setGemma} />
             {gemma && <div className="space-y-1 text-[11px] text-[#9BA3AA]">
               <p>{t('Quét 27 vùng bằng Engine API trên máy hoặc nạp JSON Gemma của ảnh này.', 'Scan 27 regions with the local Engine API or load a Gemma JSON for this photo.')}</p>
               <input type="file" accept=".json" aria-label="Gemma JSON" className="w-full" onChange={e=>setGemma(e.target.files?.[0]??true)} />

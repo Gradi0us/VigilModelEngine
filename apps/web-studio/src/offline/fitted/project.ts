@@ -1,3 +1,4 @@
+import {recoverDye} from './dye';
 import * as THREE from 'three';
 import type {CharacterAnalysis} from '../analysis';
 import type {Fit} from './measure';
@@ -181,6 +182,10 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       }
     }
     if(!covered&&!cloth)continue;
+    if(recover&&bands&&covered){
+      const result=recoverDye(rgba,painted,width,height,dye,obj.name,hints);
+      if(result)obj.userData.completion={...result,estimated:true,evidence:hints?.evidence??'none'};
+    }
     // Extend known colours beyond occlusion boundaries inside this UV chart.
     // Distance decay keeps details on the observed side of the garment.
     const limit=Math.min(38,Math.max(6,Math.round(Math.min(width,height)*.11)));
@@ -223,20 +228,33 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       // A shallow relief from local colour gradients, bounded so cast shadows
       // cannot turn into deep creases. Reuse the UV chart on folded edges.
       const pixels=new Uint8Array(width*height*4);
+      const rough=new Uint8Array(width*height*4);
+      const grain=hints?.fabric==='satin'?1.2:hints?.fabric==='leather'?2:3.6;
       const light=(i:number)=>(rgba[i*4]+2*rgba[i*4+1]+rgba[i*4+2])*.25;
       for(let i=0;i<width*height;i++){
         const x=i%width,y=Math.floor(i/width);
-        const warp=4*Math.sin(2.2*x+.39*y);
+        const warp=grain*Math.sin(2.2*x+.39*y);
         const dx=x&&x<width-1?light(i-1)-light(i+1):0;
         const dy=y&&y<height-1?light(i-width)-light(i+width):0;
         pixels[i*4]=128+clamp(dx*.49+warp,-34,34);
         pixels[i*4+1]=128+clamp(dy*.49+3*Math.sin(y*2.4),-34,34);
+        const fibre=clamp(236+warp*3-Math.min(22,Math.hypot(dx,dy)*.16),195,255);
+        rough[4*i]=rough[4*i+1]=rough[4*i+2]=fibre;rough[4*i+3]=255;
         pixels[i*4+2]=255;pixels[i*4+3]=255;
       }
       const normal=new THREE.DataTexture(pixels,width,height);
       normal.magFilter=THREE.LinearFilter;normal.minFilter=THREE.LinearMipmapLinearFilter;
       normal.generateMipmaps=true;normal.needsUpdate=true;
       m.normalMap=normal;
+      // GLTFExporter packs roughness + metalness via drawImage.
+      const chart=new OffscreenCanvas(width,height);
+      chart.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rough.buffer),width,height),0,0);
+      const satin=new THREE.CanvasTexture(chart);
+      satin.flipY=false;
+      satin.magFilter=THREE.LinearFilter;satin.minFilter=THREE.LinearMipmapLinearFilter;
+      satin.generateMipmaps=true;satin.needsUpdate=true;
+      m.roughnessMap=satin;
+      obj.userData.weave={fabric:hints?.fabric??'unknown',estimated:true,grain};
     }
     m.emissiveMap=map;m.emissive.set(0xffffff);m.emissiveIntensity=cloth ? .32 : boot ? .28 : .21;
   }

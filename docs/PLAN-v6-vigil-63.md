@@ -1,8 +1,12 @@
 # Vigil Engine V6.3 — Tay khi gập, hình khối mặt và lớp chi tiết khuất
 
+Đã có [checklist kết quả V6.3](REPORT-v6-vigil-63.md) và [kế hoạch V6.4](PLAN-v6-vigil-64.md). Giữ nguyên mục tiêu ban đầu dưới đây.
+
 15/12/2026 · Kế hoạch thử nghiệm. V6.2 là bản đã đo. Mọi ngưỡng V6.3 dưới đây là đề xuất nghiệm thu, chưa phải kết quả.
 
 ![Biểu đồ so sánh phiên bản](benchmarks/v6.2-scores.png)
+
+> Đính chính khi chạy V6.3. Camera trước đặt tại Y âm. Hai nhãn F1 thân đã được sửa theo chiều camera. Điểm tổng và số liệu màu giữ nguyên.
 
 ## 1. Đánh giá V6.2 trước khi thay đổi
 
@@ -30,8 +34,8 @@ Chạy `python benchmarks/region_audit.py` trên kho kết quả cục bộ. F1 
 |---|---:|---:|---|
 | F1 đỉnh đầu đến 15% chiều cao | 81,11 | 81,22 | Chưa có bằng chứng về nhận diện gương mặt |
 | F1 hai vùng bàn tay | 8,68 | 40,03 | Còn sai nhiều, cần đo ở hệ tọa độ cổ tay |
-| F1 giữa thân trước | 61,12 | 61,39 | Cần tách biên và độ dày |
-| F1 giữa thân sau | 52,34 | 51,05 | Ưu tiên sửa hình khối khuất |
+| F1 giữa thân trước | 52,34 | 51,05 | Cần tách biên và độ dày |
+| F1 giữa thân sau | 61,12 | 61,39 | Ưu tiên sửa hình khối khuất |
 | Màu chính diện | 94,90 | 93,69 | Suy giảm 1,21 điểm |
 | Màu phía sau | 78,37 | 78,51 | Chưa khôi phục đúng hoa văn |
 

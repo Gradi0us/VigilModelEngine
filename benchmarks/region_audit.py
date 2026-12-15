@@ -11,7 +11,7 @@ def regions(path):
     x,y,z=points.T
     t=.5-z
     torso=(t>.17)&(t<.47)&(abs(x)<.09)
-    masks=[t<.15,(t>.46)&(t<.59)&(abs(x)>.126),torso&(y>0),torso&(y<0)]
+    masks=[t<.15,(t>.46)&(t<.59)&(abs(x)>.126),torso&(y<0),torso&(y>0)]
     return [points[m] for m in masks]
 
 def f1(p,q):

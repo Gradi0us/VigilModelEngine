@@ -51,32 +51,78 @@ export function validateGrip(group:THREE.Group){
   });
   const bones=clip.tracks.map(t=>group.getObjectByName(t.name.split('.')[0]) as THREE.Bone);
   const original=clip.tracks.map(t=>t.values.slice());
-  let max=0;
-  for(let trial=0;trial<10;trial++){
-    max=0;
-    for(const phase of [-.14,.35,.7,1]){
+  const factors=bones.map(()=>1);
+  const mapped=new Map(bones.map((bone,i)=>[bone.name,i]));
+  // Each fingertip is expressed in its last phalanx frame. Test padded
+  // fingertip spheres against adjacent tips and the central palm capsule.
+  const tips=bones.flatMap((bone,i)=>{
+    const v=bone.userData.tip;
+    return v?[{i,bone,point:new THREE.Vector3().fromArray(v),r:bone.userData.pad as number,
+      palm:bone.parent!.parent!.parent!,pos:new THREE.Vector3()}]:[];
+  });
+  let max=0,penetration=0;
+  for(let trial=0;trial<16;trial++){
+    max=0;penetration=0;
+    const limited=new Set<number>();
+    const limitDigit=(i:number)=>{
+      const prefix=bones[i].name.slice(0,-1);
+      for(let j=0;j<3;j++)limited.add(mapped.get(prefix+j)!);
+    };
+    for(const phase of [-1,0,.25,.5,.75,1]){
       bones.forEach((bone,i)=>{
-        const q=new THREE.Quaternion().fromArray(clip.tracks[i].values,8);
-        bone.quaternion.identity().slerp(q,phase);
+        const q=new THREE.Quaternion().fromArray(clip.tracks[i].values,phase<0?4:8);
+        bone.quaternion.identity().slerp(q,Math.abs(phase));
       });
       group.updateMatrixWorld(true);
+      for(const tip of tips)tip.pos.copy(tip.point).applyMatrix4(tip.bone.matrixWorld);
+      for(const [k,t] of tips.entries()){
+        const local=t.palm.worldToLocal(t.pos.clone());
+        local.y-=THREE.MathUtils.clamp(local.y,-.052,-.027);
+        const inside=.011+t.r-local.length();
+        penetration=Math.max(penetration,inside);
+        if(inside>.002)limitDigit(t.i);
+        for(const u of tips.slice(k+1)){
+          if(t.palm!==u.palm)continue;
+          const overlap=t.r+u.r-t.pos.distanceTo(u.pos);
+          penetration=Math.max(penetration,overlap);
+          if(overlap>.002){limitDigit(t.i);limitDigit(u.i);}
+        }
+      }
       for(const {m,points,base,index,edge} of sampled){
         for(let i=0;i<points.length;i++)m.applyBoneTransform(i,points[i].copy(base[i]));
+        const ids=m.geometry.attributes.skinIndex,weights=m.geometry.attributes.skinWeight;
         for(let e=0;e<edge.length;e++){
-          const d=points[index.getX(e)].distanceToSquared(points[index.getX(e%3===2?e-2:e+1)]);
-          max=Math.max(max,Math.sqrt(d/edge[e]));
+          const a=index.getX(e),b=index.getX(e%3===2?e-2:e+1);
+          const strain=points[a].distanceToSquared(points[b])/edge[e];
+          max=Math.max(max,Math.sqrt(strain));
+          if(strain<1.92**2)continue;
+          for(const id of [a,b])for(let k=0;k<4;k++){
+            if(weights.array[id*4+k]<(trial>=5?1e-6:.015))continue;
+            const joint=mapped.get(m.skeleton.bones[ids.array[id*4+k]].name);
+            if(joint!==undefined){
+              // A low-weight ancestor can dominate a very short edge.
+              // Re-test the load-bearing chain instead of shrinking a
+              // single joint repeatedly while its parent keeps rotating.
+              if(trial>=5)limitDigit(joint);
+              else limited.add(joint);
+            }
+          }
         }
       }
     }
-    if(max<1.92)break;
-    clip.tracks.forEach((track,i)=>{
+    if(!limited.size||trial===15)break;
+    for(const i of limited){
+      factors[i]*=.84;
+      const track=clip.tracks[i];
       for(let j=0;j<track.values.length;j+=4){
         const q=new THREE.Quaternion().fromArray(original[i],j);
-        new THREE.Quaternion().slerp(q,.84**(trial+1)).toArray(track.values,j);
+        new THREE.Quaternion().slerp(q,factors[i]).toArray(track.values,j);
       }
-    });
+    }
   }
   for(const bone of bones)bone.quaternion.identity();
   group.updateMatrixWorld(true);
-  group.userData.grip={peakStretch:max,proximalAngle:2*Math.acos(clip.tracks[3].values[11])};
+  const angles=clip.tracks.map(t=>2*Math.acos(Math.min(1,t.values[11])));
+  group.userData.grip={peakStretch:max,proximalAngle:angles[3],angles,tipProxyMm:penetration*1000,
+    limited:factors.filter(x=>x<1).length,passed:max<1.92&&penetration<=.002};
 }

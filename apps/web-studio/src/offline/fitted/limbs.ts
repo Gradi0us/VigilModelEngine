@@ -38,7 +38,7 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
         tube('sleeve_'+suffix,[...rings.slice(0,split-1),...rim],ivory,flex,detail).userData.measuredArm=true;
         tube('body_forearm_'+suffix,rings.slice(split-1),b.skin,flex,detail);
       }else tube('sleeve_'+suffix,rings,ivory,flex,detail).userData.measuredArm=true;
-      buildHand(b,a,scans,s,measured.x,measured.wrist);
+      buildHand(b,a,scans,s,measured.x,measured.wrist,false,measured.reach);
       continue;
     }
     if(loose)looseSleeve(b,s,suffix,wx,wrist,weight);

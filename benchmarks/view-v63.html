@@ -1,0 +1,92 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Vigil 6.3 • So sánh 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101517;color:#e3e9e7;font:14px system-ui;height:100dvh;display:flex;flex-direction:column}header,footer,nav{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;flex-wrap:wrap}b{color:#a2e5d3;letter-spacing:2px;margin-right:auto}
+select,button,a,.pick,input{color:inherit;background:#1c2427;border:1px solid #394548;border-radius:6px;font:inherit;text-decoration:none;padding:8px;cursor:pointer}button:hover,a:hover,.pick:hover,.active{color:#a2e5d3;border-color:#62bba6}main{position:relative;flex:1;min-height:0;background:radial-gradient(ellipse,#353f44,#171e23);overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}#names{pointer-events:none;position:absolute;inset:0;display:flex}#names div{text-align:center;padding:10px;flex:1;border-right:1px solid #ffffff18;color:#c2cece;letter-spacing:.5px}#status{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);pointer-events:none;background:#15191dbb;padding:6px 12px;border-radius:4px}#status:empty{display:none}
+aside{position:absolute;left:14px;top:14px;width:min(38vw,255px);background:#172124;padding:12px;border-radius:8px;max-height:94%;overflow:auto}aside img{width:100%;max-height:56vh;object-fit:contain}dialog{background:#141c1f;color:#dde6e4;border:1px solid #344246;max-width:96vw;border-radius:12px}dialog::backdrop{background:#090d0fbb}input{width:60px;padding:5px}table{border-spacing:10px}td{font-variant-numeric:tabular-nums;text-align:center}td:first-child{text-align:left}p{color:#acbebe;max-width:540px;line-height:1.5}#status,footer{font-size:13px}
+@media(max-width:720px){header,footer{gap:4px;padding:6px}body,footer{font-size:12px}select,button,a,.pick{padding:6px}b{font-size:12px}table{border-spacing:3px}input{width:44px}}
+</style><header><b>VIGIL / 6.3</b><a href="tripo63/index.html">Checklist V6.3</a>
+<select id="name" aria-label="Nhân vật"><option value="original">Kiếm khách áo trắng</option><option value="lady">Áo đỏ</option><option value="scholar">Thư sinh</option><option value="traveler">Lữ khách</option></select>
+<select id="mode" aria-label="So sánh"><option value="new">V6.3</option><option value="pair">V6.2 và V6.3</option><option value="old">V6.2</option><option value="tri" disabled>V6.3 và Tripo</option><option value="all" disabled>Cả ba</option></select>
+<label class="pick">Nạp Tripo GLB<input id="file" hidden type="file" accept=".glb"></label><button id="rate">Chấm điểm</button><a id="save" download>Tải V6.3</a></header>
+<main><canvas></canvas><div id="names"></div><aside hidden><img alt="Ảnh gốc"><p>Ảnh tham chiếu chung</p></aside><div id="status">Đang đọc GLB…</div></main>
+<footer><button id="source">Ảnh gốc</button><button id="front">Trước</button><button id="side">Ngang</button><button id="back">Lưng</button><button id="head">Mặt</button><button id="hand">Tay</button><button id="belt">Đai lưng</button><button id="clay">Clay</button><button id="turn" hidden>Xoay Tripo 90°</button><select id="anim"><option value="">Tư thế gốc</option><option value="Idle_Breathing">Thở</option><option value="Walk_Cycle">Đi bộ</option><option value="Hand_Grip">Gập ngón</option></select></footer>
+<dialog><form method="dialog"><b>ĐÁNH GIÁ CÙNG ẢNH</b><p>Chấm 0–10 cho từng mục sau khi xem cùng góc và ánh sáng. Chỉ so với Tripo khi bạn nạp đúng model từ cùng ảnh. Điểm là đánh giá của bạn, không phải phép đo tự động.</p><table></table><p id="result"></p><button>Đóng</button></form></dialog>
+<script type="importmap">{"imports":{"three":"/build/three.module.js"}}</script><script type="module">
+import * as T from 'three';
+import {GLTFLoader} from '/examples/jsm/loaders/GLTFLoader.js';
+import {OrbitControls} from '/examples/jsm/controls/OrbitControls.js';
+const $=id=>document.getElementById(id),name=$('name'),mode=$('mode'),anim=$('anim'),status=$('status'),params=new URLSearchParams(location.search);
+name.value=params.get('model')||'original';if(!name.value)name.value='original';
+name.onchange=()=>location.search='?model='+name.value;
+const id=name.value;
+if(params.get('compare')==='1')mode.value='pair';
+$('save').href='/v63-'+id+'.glb';$('save').download='Vigil-6.3-'+id+'.glb';
+document.querySelector('aside img').src='/v63-'+id+'.png';
+$('source').onclick=()=>{const panel=document.querySelector('aside');panel.hidden=!panel.hidden};
+const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setScissorTest(true);
+const cam=new T.PerspectiveCamera(31,1,.005,70),controls=new OrbitControls(cam,canvas),clay=new T.MeshStandardMaterial({color:0xc5b9a9,roughness:.76,side:T.DoubleSide});
+let dirty=true,entries=[],clock=0;
+const cache={},labels={new:'V6.3',old:'V6.2',tripo:'Tripo'},groups={new:['new'],old:['old'],pair:['old','new'],tri:['new','tripo'],all:['old','new','tripo']};
+function fit(target,dir,d){controls.target.copy(target);cam.position.copy(target).add(dir.normalize().multiplyScalar(d));controls.update();dirty=true}
+function full(x=0,z=1){fit(new T.Vector3(0,.9,0),new T.Vector3(x,0,z),Math.max(3.8,1.5/cam.aspect))}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/Math.max(1,entries.length)/h;cam.updateProjectionMatrix();dirty=true}
+controls.addEventListener('change',()=>dirty=true);new ResizeObserver(resize).observe(canvas);
+function create(g,key){
+ const scene=new T.Scene(),root=g.scene;
+ if(key==='tripo'){
+  const box=new T.Box3().setFromObject(root,true),center=box.getCenter(new T.Vector3()),height=box.max.y-box.min.y;
+  if(!(height>0&&Number.isFinite(height)))throw Error('GLB không có hình học hợp lệ');
+  const wrap=new T.Group();wrap.add(root);wrap.scale.setScalar(1.8/height);
+  wrap.position.set(-center.x,-box.min.y,-center.z).multiplyScalar(1.8/height);
+  const turn=new T.Group();turn.add(wrap);scene.add(turn);$('turn').onclick=()=>{turn.rotation.y+=Math.PI/2;dirty=true};
+ }else scene.add(root);
+ scene.add(new T.HemisphereLight(0xfffaf3,0xc6dbeb,1.55));
+ for(const [x,y,z,p] of [[2,4,4,1.8],[-3,3,-3,2.5]]){const sun=new T.DirectionalLight(0xfff4e6,p);sun.position.set(x,y,z);scene.add(sun)}
+ scene.updateMatrixWorld();return {scene,root,key,mixer:new T.AnimationMixer(root),clips:g.animations}
+}
+let revision=0;
+async function show(){
+ const ticket=++revision;status.textContent='Đang đọc GLB…';
+ try{
+ const next=await Promise.all(groups[mode.value].map(key=>cache[key]??=new GLTFLoader().loadAsync('/'+(key==='new'?'v63-':'v62-')+id+'.glb').then(g=>create(g,key))));
+ if(ticket!==revision)return;
+ entries=next;$('names').innerHTML=entries.map(e=>'<div>'+labels[e.key]+'</div>').join('');
+ $('turn').hidden=!entries.some(e=>e.key==='tripo');anim.disabled=!$('turn').hidden;
+ anim.value='';anim.onchange();resize();full();status.textContent='';
+ }catch(e){status.textContent=e.message}
+}
+anim.onchange=()=>{for(const e of entries){e.mixer.stopAllAction();const c=e.clips.find(c=>c.name===anim.value);if(c)e.mixer.clipAction(c).play()}dirty=true};
+$('front').onclick=()=>full();$('back').onclick=()=>full(0,-1);$('side').onclick=()=>full(1,0);
+$('head').onclick=()=>fit(new T.Vector3(0,1.65,0),new T.Vector3(0,0,1),Math.max(.72,.48/cam.aspect));
+$('hand').onclick=()=>{const h=entries[0]?.root.getObjectByName('body_hand_L');if(h)fit(new T.Box3().setFromObject(h).getCenter(new T.Vector3()),new T.Vector3(.32,0,1),Math.max(.46,.3/cam.aspect))};
+$('belt').onclick=()=>{const belt=entries[0]?.root.getObjectByName('waist_sash');if(belt)fit(new T.Box3().setFromObject(belt).getCenter(new T.Vector3()),new T.Vector3(0,0,-1),Math.max(.84,.67/cam.aspect))};
+$('clay').onclick=()=>{$('clay').classList.toggle('active');dirty=true};mode.onchange=show;
+renderer.setAnimationLoop(t=>{
+ if(!dirty&&!anim.value)return;
+ entries.forEach((e,i)=>{if(anim.value)e.mixer.update(Math.min(.075,(t-clock)/1000));
+ const w=canvas.clientWidth/entries.length,h=canvas.clientHeight;
+ renderer.setViewport(i*w,0,w,h);renderer.setScissor(i*w,0,w,h);
+ e.scene.overrideMaterial=$('clay').classList.contains('active')?clay:null;renderer.render(e.scene,cam)});
+ clock=t;dirty=false;
+});
+$('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+ const manager=new T.LoadingManager();
+ manager.setURLModifier(url=>{if(!/^(blob:|data:)/.test(url))throw Error('Vui lòng dùng GLB nhúng toàn bộ texture.');return url});
+ const g=await new GLTFLoader(manager).parseAsync(await file.arrayBuffer(),'');
+ cache.tripo=create(g,'tripo');for(const option of mode.options)option.disabled=false;
+ document.querySelectorAll('[data-col="2"]').forEach(el=>{el.value='';el.disabled=false});
+ mode.value='tri';await show();score();
+ }catch(err){status.textContent='Không đọc được GLB. '+err.message}
+};
+const rows=[['Gương mặt',25],['Bàn tay',20],['Lớp áo, nếp vải',20],['Chiều sâu và lưng',15],['Tóc',10],['Vật liệu',5],['Phụ kiện',5]];
+const table=document.querySelector('table');
+table.innerHTML='<tr><th>Tiêu chí</th><th>V6.2</th><th>V6.3</th><th>Tripo</th></tr>'+rows.map(([s,w])=>'<tr><td>'+s+' · '+w+'%</td>'+[0,1,2].map(i=>'<td><input data-col="'+i+'" type="number" min="0" max="10" step=".1" '+(i===2?'disabled':'')+'></td>').join('')+'</tr>').join('');
+function score(){
+ const totals=[0,1,2].map(col=>{const fields=[...table.querySelectorAll('[data-col="'+col+'"]')];return fields.every(f=>f.value!==''&&f.validity.valid)?fields.reduce((sum,f,i)=>sum+Number(f.value)*rows[i][1]/100,0):null});
+ const [a,b,c]=totals;$('result').textContent=['V6.2','V6.3','Tripo'].map((s,i)=>s+' '+(totals[i]?.toFixed(2)??'—')).join(' · ')+(a!==null&&b!==null&&c>0?' | So với Tripo '+(100*a/c).toFixed(1)+'% → '+(100*b/c).toFixed(1)+'%. '+(b>.9*c?'Vượt 90%.':'Cần thêm hơn '+(.9*c-b).toFixed(2)+' điểm để vượt 90%.'):' | Chưa đủ dữ liệu đối chiếu.');
+}
+$('rate').onclick=()=>{score();document.querySelector('dialog').showModal()};table.oninput=score;show();
+</script></html>

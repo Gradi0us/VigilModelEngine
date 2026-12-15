@@ -55,7 +55,10 @@ try{
   data.forEach((d,i)=>{
     if(i)line(x(i-1),y(data[i-1][k]),x(i),y(d[k]),c,j?2.8:5);
     svg+='<circle cx="'+x(i)+'" cy="'+y(d[k])+'" fill="'+c+'" stroke="#101518" stroke-width="2" r="'+(j?6:8)+'"/>';
-    if(!j)label(x(i),y(d[k])-16,fmt(d[k]),21,c,'middle',true,700);
+    if(!j){
+      const end=i===data.length-1;
+      label(x(i)+(end?14:0),y(d[k])+(end?5:-16),fmt(d[k]),21,c,end?'start':'middle',true,700);
+    }
   });
  }
  line(826,115,826,486,'#364247');
@@ -70,10 +73,11 @@ try{
  await screen(svg+'</svg>','v'+versions.at(-1)+'-scores');
  if(process.argv.includes('--renders')){
    const root='services/engine-api/workspace/exports/';
-   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release'];
-   const titles=['Tripo · Tham chiếu','V6.0','V6.1','V6.2'];
-   await p.setViewportSize({width:1260,height:1080});
+   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F'];
+   const titles=['Tripo · Tham chiếu',...versions.map(v=>'V'+v)];
+   assert.equal(dirs.length,titles.length);
+   await p.setViewportSize({width:315*dirs.length,height:1080});
    const panel=(dir,i)=>'<div style="background:#222d32;text-align:center;padding:12px 0 0;font-weight:600">'+titles[i]+[0,180].map(a=>'<img style="width:300px;display:block;margin:auto" src="'+pathToFileURL(root+dir+'/player/'+a+'.png').href+'">').join('')+'</div>';
-   await screen('<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px">'+dirs.map(panel).join('')+'</div><div style="padding:10px 25px;font-size:16px">Player · iamlukethedev et al. · CC BY 4.0 · Chỉnh tư thế, render và tái dựng · github.com/iamlukethedev/gta-vi-caliber</div>','v6.2-player');
+   await screen('<div style="display:grid;grid-template-columns:repeat('+dirs.length+',1fr);gap:3px">'+dirs.map(panel).join('')+'</div><div style="padding:10px 25px;font-size:16px">Player · iamlukethedev et al. · CC BY 4.0 · Chỉnh tư thế, render và tái dựng · github.com/iamlukethedev/gta-vi-caliber</div>','v'+versions.at(-1)+'-player');
  }
 }finally{await browser.close()}

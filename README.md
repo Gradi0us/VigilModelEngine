@@ -1,5 +1,17 @@
 # Vigil Model Engine
 
+## Vigil Engine · V6.3 thử nghiệm
+
+[Đánh giá từng bước](docs/REPORT-v6-vigil-63.md) · [Kế hoạch V6.4](docs/PLAN-v6-vigil-64.md) · [Số liệu](docs/benchmarks/v6.3-runs.json)
+
+**79,93/100** trên bốn nhân vật Tripo dùng phát triển, tăng 4,75 điểm. Trên 12 mẫu Blender có màu, điểm giảm 0,44. V6.2 vẫn là mốc ổn định. Ưu tiên tiếp theo là màu áo ngắn tay, thể tích ngón khi gập và hình khối mặt.
+
+![Vigil Engine V6.0 đến V6.3](docs/benchmarks/v6.3-scores.png)
+
+![Player từ Tripo và bốn phiên bản Vigil Engine](docs/benchmarks/v6.3-player.png)
+
+Player từ [iamlukethedev và cộng sự](https://github.com/iamlukethedev/gta-vi-caliber/blob/main/docs/ASSETS.md), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Đã chỉnh tư thế, render và tái dựng.
+
 ## Vigil Engine · V6.2
 
 [Đánh giá V6.2 và kế hoạch V6.3](docs/PLAN-v6-vigil-63.md) · [Kết quả từng bước](docs/REPORT-v6-vigil-62.md) · [Phương pháp](docs/REPORT-v6-vigil-tripo.md)

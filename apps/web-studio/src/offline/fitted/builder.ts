@@ -36,9 +36,9 @@ export function builder(a:CharacterAnalysis,f:Fit,cfg:GenerationConfig,spec?:Det
   const cheeks:number[][]=[[],[],[]];
   for(let j=-3;j<=3;j++)for(const sign of [-1,1]){
     const x=Math.round(f.axis+(f.headOffset+sign*f.faceHeight*.206)*a.bounds.h);
-    const y=Math.round(a.bounds.y+(f.forehead+f.faceHeight*(.556+j*.018))*a.bounds.h);
+    const y=Math.round(a.bounds.y+(f.forehead+f.faceHeight*(.635+j*.023))*a.bounds.h);
     const i=(y*a.image.width+x)*4;
-    if(a.image.data[i+3]>128)for(let c=0;c<3;c++)cheeks[c].push(a.image.data[i+c]);
+    if(a.image.data[i+3]>128&&a.image.data[i]>a.image.data[i+2]+5)for(let c=0;c<3;c++)cheeks[c].push(a.image.data[i+c]);
   }
   if(cheeks[0].length>6){
     const [r,g,b]=cheeks.map(v=>v.sort((a,b)=>a-b)[v.length>>1]/255);

@@ -104,6 +104,25 @@ COMPLETION_PROMPT = (
     'necklaces, belts and ornaments. Is the fabric flowing and light or stiff and structured? '
     'Choose unknown when obscured. Do not invent a back view.')
 
+PATTERN={'motif':('plain','stripe','floral','geometric','unknown'),
+         'repeatAxis':('vertical','horizontal','both','unknown'),
+         'evidence':('left','right','both','none'),
+         'marking':('isolated','repeated','unknown')}
+REGIONAL.update(PATTERN)
+
+def pattern(image):
+    frame=cv2.imdecode(np.frombuffer(image.read_bytes(),np.uint8),cv2.IMREAD_COLOR)
+    if frame is None:raise ValueError('Invalid pattern image')
+    h,w=frame.shape[:2]
+    crop=frame[int(.18*h):int(.47*h),int(.32*w):int(.68*w)]
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/'material.png'
+        cv2.imwrite(str(path),cv2.resize(crop,(384,384),interpolation=cv2.INTER_CUBIC))
+        return infer(path,list(PATTERN),
+          'Inspect the main shirt only. Identify motif and direction in which copies repeat. '
+          'Where are at least two similar motifs visible, left or right or both? '
+          'Classify isolated logos and pendants as isolated. Use unknown and none when uncertain.')
+
 def completion(image):
     frame=cv2.imdecode(np.frombuffer(image.read_bytes(),np.uint8),cv2.IMREAD_COLOR)
     if frame is None: raise ValueError('Invalid completion input')
@@ -190,6 +209,10 @@ def analyze(image: Path, previous=None):
         votes['completion']=completion(image)
     except (RuntimeError,subprocess.TimeoutExpired,ValueError):
         warnings.append('completion')
+    try:
+        votes['pattern']=pattern(image)
+    except (RuntimeError,subprocess.TimeoutExpired,ValueError,cv2.error):
+        warnings.append('pattern')
     finally:
         session.close()
     warnings=sorted(set(warnings)|({z[0] for z in zones+extra}-set(votes)))

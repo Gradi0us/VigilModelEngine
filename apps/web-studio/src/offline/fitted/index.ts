@@ -1,3 +1,4 @@
+import {sectionDepth,materialLayer} from './layers';
 import {validateGrip} from './skinWeights';
 import {drape} from './drape';
 import {allocate} from './allocate';
@@ -44,16 +45,20 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
     }
     obj.geometry.computeVertexNormals();
   }
+  sectionDepth(b);
   conformLayers(b);
   const gapRows=fitContours(b,a);
   drape(b);
   tailor(b);
   b.finish();
+  for(const m of b.group.children)if(m instanceof THREE.Mesh)m.userData.layer=materialLayer(m.name);
   project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details);
   b.group.userData.autoLOD=cfg.generateLODs!==false;
   allocate(b);
   validateGrip(b.group);
+  if(b.group.userData.grip?.passed===false)
+    a.warnings.push('Tư thế gập ngón vượt ngưỡng biến dạng. Kiểm tra clip Hand_Grip trước khi dùng.');
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.2',measurements,gapRows};
+  b.group.userData.fit={version:'6.3',measurements,gapRows};
   return b.group;
 }

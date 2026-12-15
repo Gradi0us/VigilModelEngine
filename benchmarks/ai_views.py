@@ -38,6 +38,8 @@ for name in sorted(p.name for p in root.iterdir() if (p/'scores.json').exists())
         views.extend((f'angle-{a:03}',a) for a in range(30,360,30) if a not in [90,180])
         views.extend([('handRight',-25),('waist',12),('fold',30),('hair',165),('shoes',28),('clay',40),('wire',30)])
     views.extend([('face',0),('hand',20),('robe',25)])
+    if os.getenv('VIGIL_VIEWS'):
+        views.extend([('clayFace',0),('clayLeft',-45),('clayRight',45),('claySide',90),('clayOther',-90)])
     for view,angle in views:
         if os.getenv('VIGIL_VIEWS') and view not in os.environ['VIGIL_VIEWS'].split(','):continue
         close=view in ('face','hand','handRight','robe','waist','fold','hair','shoes')
@@ -56,7 +58,10 @@ for name in sorted(p.name for p in root.iterdir() if (p/'scores.json').exists())
             center=hand.matrix_world @ (sum((Vector(pt) for pt in hand.bound_box),Vector())/8)
             x,targetY,z=center
             cam.data.ortho_scale=.215
-        if view in ('clay','wire'):
+        if view.startswith('clay') and view!='clay':
+            x,z=0,1.65
+            cam.data.ortho_scale=.36
+        if view.startswith('clay') or view=='wire':
             mat=bpy.data.materials.new(view)
             mat.use_nodes=True
             tree=mat.node_tree

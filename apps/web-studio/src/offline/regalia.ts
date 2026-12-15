@@ -7,7 +7,7 @@ export interface DetailSpec {
   portrait?:DetailTexture;
   matte?:import('./cutout').PersonMatte;
   engine:string; sha256:string; weights:string;
-  details:Partial<Record<'hair'|'necklace'|'headpiece'|'sleeves'|'cuffs'|'belt'|'hanging'|'skirt'|'embroidery'|'trim'|'fabric'|'frontLayers'|'edge'|'folds'|'hemEdge'|'shoe'|'toe'|'leftPose'|'leftCover'|'rightPose'|'rightCover'|'silhouette'|'build'|'faceForm'|'eyeLeft'|'eyeRight'|'bridge'|'mouth'|'jaw'|'hairline'|'locks'|'fall'|'neckline'|'shoulderShape'|'leftGather'|'rightGather'|'armHem'|'legHem'|'rearFabric'|'drapeWeight'|'innerDrape'|'outerDrape'|'ornament',string>>;
+  details:Partial<Record<'hair'|'necklace'|'headpiece'|'sleeves'|'cuffs'|'belt'|'hanging'|'skirt'|'embroidery'|'trim'|'fabric'|'frontLayers'|'edge'|'folds'|'hemEdge'|'shoe'|'toe'|'leftPose'|'leftCover'|'rightPose'|'rightCover'|'silhouette'|'build'|'faceForm'|'eyeLeft'|'eyeRight'|'bridge'|'mouth'|'jaw'|'hairline'|'locks'|'fall'|'neckline'|'shoulderShape'|'leftGather'|'rightGather'|'armHem'|'legHem'|'motif'|'repeatAxis'|'evidence'|'marking'|'rearFabric'|'drapeWeight'|'innerDrape'|'outerDrape'|'ornament',string>>;
 }
 type Add=ReturnType<typeof characterRig>['add'];
 

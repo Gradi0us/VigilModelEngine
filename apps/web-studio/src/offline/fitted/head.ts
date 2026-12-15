@@ -19,20 +19,42 @@ export function fittedHead(b:Builder,scan:Portrait){
   }
   const face=piece('head_face',scan.geometry.applyMatrix4(transform),scan.material,head,false);
   face.userData.scan=scan.info;
-  // Preserve the measured UV and outline while sculpting eyelids, lips and nose.
+  // Regularized relief on the actual landmark graph. Respect the depth
+  // discontinuities of the eyelids and lips; never slide landmarks in XY.
   const landmarks=face.geometry.attributes.position;
-  for(const [ids,dz] of [
-    [[159,160,158,386,385,387],.00095],[[145,144,153,374,373,380],.00055],
-    [[13,14,82,312,87,317],.00084],[[98,327,2],-.00065],
-    [[1,4],b.spec?.details.bridge==='high'?.001:.00045]
-  ] as const)for(const id of ids)landmarks.setZ(id,landmarks.getZ(id)+dz);
-  // Scale the profile relief by the measured interocular span, leaving XY and UV intact.
   const span=Math.abs(landmarks.getX(468)-landmarks.getX(469));
-  const relief=Math.min(.003,span*.043);
-  for(const [ids,gain] of [
-    [[6,197,195,5],.45],[[4,1,19],1],[[61,291],-.32],[[152,175,199],.44],
-    [[50,280,101,330],.28],[[33,263,133,362],-.2]
-  ] as const)for(const id of ids)landmarks.setZ(id,landmarks.getZ(id)+relief*gain);
+  const confidence=smooth((scan.info.widthPx-22)/76)*(scan.info.mirrored?.65:1);
+  const unit=Math.min(.0045,span*.065)*(.38+.62*confidence);
+  const index=face.geometry.index!;
+  const links=Array.from({length:landmarks.count},()=>new Set<number>());
+  for(let i=0;i<index.count;i++){
+    const a=index.getX(i),c=index.getX(i-i%3+(i+1)%3);
+    links[a].add(c);links[c].add(a);
+  }
+  const anchors=new Map<number,number>();
+  for(const [ids,w] of [
+    [[6,197,195,5],b.spec?.details.bridge==='high'?.85:.55],[[4,1,19],1],
+    [[98,327,2],-.34],[[61,291,13,14],-.21],[[0,17,37,267,84,314],.49],
+    [[152,175,199],.43],[[50,280,101,330],.31],[[33,263,133,362],-.22],
+    [[159,160,158,386,385,387],.31],[[145,144,153,374,373,380],.19],
+    [[468,469],.25],[[46,276,53,283],.34]
+  ] as const)for(const i of ids)anchors.set(i,w);
+  let dz=new Float32Array(landmarks.count);
+  for(let pass=0;pass<7;pass++){
+    const old=dz;
+    dz=old.map((_,i)=>{
+      let sum=0,weight=.32;
+      for(const j of links[i]){
+        const w=1/(1+Math.abs(landmarks.getZ(i)-landmarks.getZ(j))/Math.max(span*.11,.001));
+        sum+=w*old[j];weight+=w;
+      }
+      if(anchors.has(i)){sum+=anchors.get(i)!*9;weight+=9;}
+      return sum/weight;
+    });
+  }
+  for(let i=0;i<dz.length;i++)landmarks.setZ(i,landmarks.getZ(i)+dz[i]*unit);
+  face.userData.relief={confidence,anchors:anchors.size,maxMm:Math.max(...dz)*unit*1000};
+  scan.material.emissiveIntensity=.44-.12*confidence;
   face.geometry.computeVertexNormals();
   for(const [center,key] of [[468,'eyeLeft'],[469,'eyeRight']] as const){
     if(b.spec?.details[key]==='closed')continue;

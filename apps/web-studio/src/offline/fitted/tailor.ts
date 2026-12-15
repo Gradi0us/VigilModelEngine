@@ -12,7 +12,7 @@ export function tailor(b:Builder){
   braid.name='Raised thread';
   braid.color.lerp(b.metal.color,.52);
   braid.roughness=.48;
-  const high=b.cfg.polyBudget>=90000&&b.cfg.polyBudget<300000;
+  const high=b.cfg.polyBudget>=90000;
   for(const {name,n,k,g,bone,m} of b.grids){
     const p=g.getAttribute('position');
     function stitch(kind:string,column:boolean,index:number,r:number,mat=thread){
@@ -44,6 +44,10 @@ export function tailor(b:Builder){
     if(/^boot_/.test(name)){
       stitch('welt',false,0,.0022,b.lining);
       if(d?.shoe==='tallBoot')stitch('top',false,k,.002,m);
+    }
+    if(high&&/^(jacket_front_|robe_trim_)/.test(name)&&n>3){
+      // Inset piping follows the same panel weights as the raised edge.
+      stitch('inset',true,start===0?2:n-2,.00065,m);
     }
     if(name==='waist_sash')for(const j of [0,k])stitch('belt'+j,false,j,.0016,m);
   }

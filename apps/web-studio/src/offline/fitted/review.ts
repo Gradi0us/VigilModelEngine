@@ -1,3 +1,4 @@
+import {gemmaEndpoint} from '../gemmaEndpoint';
 import * as THREE from 'three';
 import type {CharacterAnalysis} from '../analysis';
 import {raster} from './project';
@@ -64,7 +65,7 @@ export async function review(group:THREE.Group,a:CharacterAnalysis,passes:number
   };
   let before=plate(group,a);
   for(let i=0;i<Math.min(passes,3);i++){
-    const response=await fetch('http://127.0.0.1:8787/api/gemma/review',{
+    const response=await fetch(gemmaEndpoint+'review',{
       method:'POST',body:await before.canvas.convertToBlob(),signal:AbortSignal.timeout(240000)
     });
     if(!response.ok)throw Error('Review unavailable');
@@ -88,9 +89,28 @@ export async function review(group:THREE.Group,a:CharacterAnalysis,passes:number
       }
       g.computeVertexNormals();g.computeBoundingSphere();
     }
+    // Bound every proposed edit by a displacement and local strain test.
+    // Large surface changes can be invisible to the frontal silhouette.
+    let safe=true,peak=0;
+    for(const [g,orig] of saved){
+      const p=g.getAttribute('position'),idx=g.index;
+      for(let j=0;j<p.count;j++){
+        const dz=Math.abs(p.getZ(j)-orig[3*j+2]);
+        peak=Math.max(peak,dz);
+        if(!Number.isFinite(dz)||dz>.008||(orig[3*j+2]>=-.02&&dz>0))safe=false;
+      }
+      if(!idx)continue;
+      for(let j=0;j<idx.count;j++){
+        const l=idx.getX(j),r=idx.getX(j%3===2?j-2:j+1);
+        const xy=(p.getX(l)-p.getX(r))**2+(p.getY(l)-p.getY(r))**2;
+        const old=xy+(orig[3*l+2]-orig[3*r+2])**2;
+        const now=xy+(p.getZ(l)-p.getZ(r))**2;
+        if(old>1e-10&&(now>old*1.25**2||now<old*.8**2))safe=false;
+      }
+    }
     const after=plate(group,a);
-    const accepted=saved.size>0&&after.iou>=before.iou&&Number.isFinite(after.iou);
-    records.push({...vote,accepted,before:before.iou,after:after.iou});
+    const accepted=safe&&peak>0&&saved.size>0&&after.iou>=before.iou&&Number.isFinite(after.iou);
+    records.push({...vote,accepted,safe,peakMm:peak*1000,before:before.iou,after:after.iou});
     if(!accepted){
       for(const [g,orig] of saved){g.attributes.position.array.set(orig);g.computeVertexNormals();g.computeBoundingSphere();}
       break;

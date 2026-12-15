@@ -29,6 +29,9 @@ export function armProfile(b:Builder,a:CharacterAnalysis,s:number){
   if(!end)return;
   const elbow=.18+(wrist-.18)*.515;
   const shoulder=b.f.offset+s*(b.f.shoulder-.023);
+  // Relaxed arms hang near the lateral plane of the torso. Posterior
+  // elbow offset vanishes at the shoulder, and follows the wrist joint.
+  const reach=clamp((b.f.shoulder-.02)*.30,.018,.035);
   const sections:Section[]=[];
   let last=shoulder;
   for(let i=0;i<=44;i++){
@@ -39,7 +42,7 @@ export function armProfile(b:Builder,a:CharacterAnalysis,s:number){
     const muscle=.026-.006*smooth((t-.26)/.24)+.003*Math.exp(-((t-.63)**2)/.009)-.008*smooth((t-.62)/.38);
     const r=mix(.006,mix(muscle,clamp(read?.r??muscle,.009,.036),weight*.86),cap);
     const depth=mix(r*1.27,r*1.08,smooth(t/.56));
-    sections.push([y,r,depth,x,.003+.018*t*t-.006*Math.sin(Math.PI*t)]);
+    sections.push([y,r,depth,x,.003+.018*t*t-.006*Math.sin(Math.PI*t)-reach*smooth(t/.43)]);
     last=x;
   }
   // Blend into the carpus and suppress one-row jumps at the armpit.
@@ -56,5 +59,5 @@ export function armProfile(b:Builder,a:CharacterAnalysis,s:number){
   }
   const mid=sections[23],suffix=s>0?'L':'R';
   b.positionJoint('forearm_'+suffix,new Vector3(mid[3]!,1-elbow,mid[4]!).multiplyScalar(b.h));
-  return {sections,wrist,x:last,elbow};
+  return {sections,wrist,x:last,elbow,reach};
 }
