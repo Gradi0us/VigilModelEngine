@@ -93,6 +93,6 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
     }
   }
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.5.6',usedBackRef:!!backRef,measurements,gapRows};
+  b.group.userData.fit={version:'6.5.7',usedBackRef:!!backRef,measurements,gapRows};
   return b.group;
 }

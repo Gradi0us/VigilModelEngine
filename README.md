@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.7 · Kiểm tra suy đoán trang phục
+
+[Checklist và kết quả](docs/REPORT-v6-vigil-657.md). Vigil đối chiếu dự đoán của Gemma trên ảnh gốc và ảnh lật với đường bao và màu cẳng tay. Hắc bào đã có tay ngắn và tay dài riêng. Tripo4 giữ 81,27/100, độ khớp đường bao Costume4 giảm 0,05 điểm phần trăm.
+
+![Điểm V6.5.7](docs/benchmarks/v6.5.7-scores.png)
+
 ## V6.5.6 · Thử nghiệm phân lớp trang phục
 
 [Đo khoảng hở và kiểm tra giới hạn](docs/REPORT-v6-vigil-656.md). Trên ba mẫu áo dài, khoảng hở trung vị giữa tà ngoài và lớp lót đạt 17–18 mm. Tripo4 giữ 81,27/100 vì các mẫu áo ngắn không kích hoạt lớp tà mới.

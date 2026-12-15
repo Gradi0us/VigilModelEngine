@@ -14,6 +14,8 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
   const R=f.shoulder*.732;
   const n=Math.ceil(1.6*detail);
   const x=f.headOffset;
+  const closure=b.spec?.garmentGraph?.decisions?.closure;
+  const wrap=closure?.value==='wrap'&&closure.confidence>=.58;
   const yokeTop=f.chin+.032;
   const neckTop=Math.max(.06,f.chin-.026);
   const neckBase=Math.max(yokeTop+.022,.190);
@@ -112,10 +114,10 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
       }
       const y0=yokeTop-.005+.014*t;
       const k=(v-.25)/.75;
-      const end=side>0?B-.006:.209;
+      const end=side>0?B-.006:wrap?Math.min(B-.035,.267):.209;
       const y=mix(y0,end,k);
       const at=(y-y0)/(.199-y0);
-      const q=at<1?(.026+.005*t)*(1-at):-.099*(y-.199)/.3;
+      const q=at<1?(.026+.005*t)*(1-at):-(wrap?.124:.099)*(y-.199)/.3;
       const start=smooth((y-y0)/.02);
       const z=.02*start+.046*smooth((y-y0)/.062)+.002*Math.sin(t*Math.PI)-.003*t;
       return [center(y)+side*(q+(t-.5)*.013*start),y,z*start+(side>0?.0008:0)];

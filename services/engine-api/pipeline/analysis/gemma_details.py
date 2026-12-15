@@ -76,11 +76,42 @@ REGIONS=[
 REGIONAL.update({key:tuple(options.split())+('unknown',) for _,_,_,_,_,key,options in REGIONS})
 from local_vision import session
 
+RELATION_FIELDS = {
+    "closure": ("wrap","open","closed","unknown"),
+    "waistTie": ("knot","buckle","none","unknown"),
+    "pendantSide": ("left","right","both","none","unknown"),
+    "sleeveBalance": ("left_long","right_long","even","unknown"),
+}
+
+
+def infer_relations(frame):
+    """Resolve overlaps in context and recheck small waist ornaments separately."""
+    h,w=frame.shape[:2]
+    with tempfile.TemporaryDirectory() as tmp:
+        def crop(label,lo,hi,fields,prompt):
+            region=frame[int(lo*h):int(hi*h)]
+            scale=min(2.,672/max(region.shape[:2]))
+            target=Path(tmp)/(label+'.png')
+            cv2.imwrite(str(target),cv2.resize(region,None,fx=scale,fy=scale,interpolation=cv2.INTER_CUBIC))
+            try:
+                return infer(target,fields,prompt)
+            except (RuntimeError,subprocess.TimeoutExpired,ValueError):
+                return {key:"unknown" for key in fields}
+        context=crop('layers',.1,.74,['closure','sleeveBalance'],
+            'Inspect the visible outfit. Crossing lapels indicate wrap, exposed inner shirt between separated fronts indicates open. '
+            'Compare sleeve ends relative to elbows and wrists, including hanging cloth. left_long means longer on image LEFT, right_long image RIGHT. Ignore hair. Use unknown if obscured.')
+        waist=crop('waist',.27,.64,['waistTie','pendantSide'],
+            'Check the waist belt and hanging ornaments below it. Distinguish tied cords from a rigid buckle. '
+            'Count only hard pendants suspended below the belt, not ribbons, folds, embroidery or the necklace. '
+            'Use screen coordinates, left means image LEFT. Use none if absent and unknown when ambiguous.')
+    return {**context,**waist}
+
+
 def infer(image: Path, fields, description):
     cli, model, projector = find_gemma4_vision_assets()
     if not (cli and model and projector):
         raise RuntimeError("Missing local Gemma Vision weights or llama-mtmd-cli")
-    choices = {k:(CHOICES|REGIONAL)[k] for k in fields}
+    choices = {k:(CHOICES|REGIONAL|RELATION_FIELDS)[k] for k in fields}
     schema = {"type":"object","properties":{key:{"enum":list(options)} for key,options in choices.items()},
               "required":list(choices), "additionalProperties":False}
     answer=session.infer(cli,model,projector,image,description,schema)
@@ -144,6 +175,20 @@ def completion(image):
         path=Path(tmp)/'completion.png'
         cv2.imwrite(str(path),cv2.resize(frame,None,fx=scale,fy=scale,interpolation=cv2.INTER_AREA))
         return infer(path,list(COMPLETION),COMPLETION_PROMPT)
+
+def enrich(profile,frame):
+    from garment_graph import build_graph
+    from sleeve_evidence import sleeves
+    import base64
+    if profile.get("matte") and profile["matte"].get("png"):
+        data=base64.b64decode(profile["matte"]["png"])
+        mask=cv2.imdecode(np.frombuffer(data,np.uint8),0)
+        if mask is not None:
+            bgr=cv2.resize(frame,(mask.shape[1],mask.shape[0]))
+            profile["sleeveEvidence"]=sleeves(bgr,mask>127)
+    profile["garmentGraph"]=build_graph(profile)
+    return profile
+
 
 def analyze(image: Path, previous=None):
     start=time.monotonic()
@@ -229,6 +274,14 @@ def analyze(image: Path, previous=None):
                 print(name,votes[name],flush=True)
             except (RuntimeError,subprocess.TimeoutExpired,ValueError):
                 warnings.append(name)
+    # An incomplete pair cannot validate screen-side details. Keep the
+    # original region analysis usable even when a vision call times out.
+    try:
+        relations=infer_relations(bgr)
+        mirrored_relations=infer_relations(cv2.flip(bgr,1))
+    except (RuntimeError,subprocess.TimeoutExpired,ValueError,cv2.error):
+        warnings.append('relations')
+        relations,mirrored_relations={},{}
     try:
         votes['completion']=completion(image)
     except (RuntimeError,subprocess.TimeoutExpired,ValueError):
@@ -244,8 +297,8 @@ def analyze(image: Path, previous=None):
     if len(details)<5:
         raise ValueError("Gemma provided insufficient costume details")
     if previous:
-        return {**previous,'version':3,'zones':votes,'details':details,'missingZones':warnings,
-                'refineSeconds':round(time.monotonic()-start,2)}
+        return enrich({**previous,'version':4,'relations':relations,'mirrorRelations':mirrored_relations,'zones':votes,'details':details,'missingZones':warnings,
+                'refineSeconds':round(time.monotonic()-start,2)},bgr)
     matte=None
     try:
         from person_matte import profile
@@ -258,9 +311,9 @@ def analyze(image: Path, previous=None):
         portrait=restore_texture(bgr,top,height,mid)
     except Exception as exc:
         print("Optional portrait texture unavailable:",exc,flush=True)
-    return {"matte":matte,"portrait":portrait, "version":3, "missingZones":warnings, "engine":"gemma-4-e2b-it-vision", "weights":model.name,
+    return enrich({"matte":matte,"portrait":portrait, "version":4, "relations":relations, "mirrorRelations":mirrored_relations, "missingZones":warnings, "engine":"gemma-4-e2b-it-vision", "weights":model.name,
             "sha256":hashlib.sha256(image.read_bytes()).hexdigest(), "details": details, "zones":votes,
-            "seconds":round(time.monotonic()-start,2)}
+            "seconds":round(time.monotonic()-start,2)},bgr)
 
 
 if __name__ == "__main__":

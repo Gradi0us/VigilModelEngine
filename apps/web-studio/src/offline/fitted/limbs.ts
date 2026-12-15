@@ -14,10 +14,15 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
   const fitted=f.style.sleeve==='fitted';
   // Independent lower-sleeve evidence: a sustained asymmetric silhouette
   // below the fingertips plus a dense gathered cuff on that same side.
+  const balance=b.spec?.garmentGraph?.decisions?.sleeveBalance;
+  const cue=b.spec?.sleeveEvidence;
+  const trusted=balance&&balance.confidence>=.78&&balance.value===cue?.value&&
+    (cue?.support??0)>=.75 ? balance.value : undefined;
   const hanging=(side:number)=>{
     if(loose||fitted)return false;
     const gather=side>0?b.spec?.details.rightGather:b.spec?.details.leftGather;
-    if(gather!=='dense')return false;
+    if(trusted==='even')return false;
+    if(gather!=='dense'&&trusted!==(side>0?'right_long':'left_long'))return false;
     let support=0;
     for(let i=0;i<12;i++){
       const t=.548+i*.007;
@@ -83,7 +88,19 @@ export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
       buildHand(b,a,scans,s,measured.x,measured.wrist,false,measured.reach);
       continue;
     }
-    if(loose||asymmetric)looseSleeve(b,s,suffix,wx,wrist,weight,asymmetric?.68:undefined);
+    const hem=cue?.shortHem;
+    const shortArm=trusted===(s>0?'left_long':'right_long')&&hanging(-s);
+    if(shortArm&&hem!==undefined&&hem>=.24&&hem<=.365){
+      const at=(t:number,r:number)=>f.silhouette(t,s,mix(ax,wx,smooth((t-.18)/.275))+s*r,.025)-s*r;
+      const edge=at(hem,.023);
+      tube('sleeve_'+suffix,[[.176,.009,.012,ax],[.21,.024,.031,at(.21,.024)],
+        [hem-.014,.025,.031,edge],[hem,.026,.029,edge],[hem,.023,.026,edge]],
+        ivory,weight,detail).userData.inferredHem=hem;
+      tube('body_forearm_'+suffix,[[hem-.014,.019,.021,edge],[hem,.019,.02,edge],
+        [mix(hem,wrist,.38),.019,.021,at(mix(hem,wrist,.38),.019),.004],
+        [mix(hem,wrist,.72),.014,.016,at(mix(hem,wrist,.72),.014),.012],
+        [wrist,.012,.013,wx,.018]],b.skin,weight,detail);
+    }else if(loose||asymmetric)looseSleeve(b,s,suffix,wx,wrist,weight,asymmetric?.68:undefined);
     else {
     const gatherHint=s>0?b.spec?.details.rightGather:b.spec?.details.leftGather;
     const strength=gatherHint==='dense'?1.18:gatherHint==='smooth'?.5:1;

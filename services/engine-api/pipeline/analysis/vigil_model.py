@@ -141,6 +141,8 @@ def build(image, cached=None):
     except Exception as exc:
         info["skip"] = type(exc).__name__
         print("Using base profile:", exc, flush=True)
+    from garment_graph import build_graph
+    result["garmentGraph"] = build_graph(result)
     return result
 
 
