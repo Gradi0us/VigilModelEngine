@@ -60,7 +60,7 @@ export function watchOffline(id: string, listener: Listener): () => void {
   return () => job.listeners.delete(listener);
 }
 
-export function generateOffline(file: File, config: GenerationConfig, face?:File|null, gemma?:boolean|File): { jobId: string } {
+export function generateOffline(file: File, config: GenerationConfig, face?:File|null, gemma?:boolean|File, back?:File|null, left?:File|null): { jobId: string } {
   const jobId = 'offline-' + crypto.randomUUID();
   const worker = new Worker(new URL('./generate.worker.ts', import.meta.url), { type: 'module' });
   const job = { event: { jobId, status: 'queued', progress: 0, stageLabel: 'Khởi tạo', logs: [] } as PipelineJobEvent, listeners: new Set<Listener>() };
@@ -79,15 +79,15 @@ export function generateOffline(file: File, config: GenerationConfig, face?:File
     worker.terminate();
     try {
       const { triangles, vertices, boneCount, morphCount, clips } = data;
-      const asset: Asset = { meta: { id: jobId, name: config.name, backend: 'vigil-offline', sourceLabel: data.hasGemma ? 'Vigil V6.4 Gemma' : 'Vigil V6.4 Offline', createdAt: new Date().toISOString(), rigTier: boneCount===53?'offline-53':'offline-23', triangles, vertices, boneCount, morphCount, clips }, model: new Blob([data.binary], { type: 'model/gltf-binary' }), reference: file, config };
+      const asset: Asset = { meta: { id: jobId, name: config.name, backend: 'vigil-offline', sourceLabel: data.hasGemma ? 'Vigil V6.5 Gemma' : 'Vigil V6.5 Offline', createdAt: new Date().toISOString(), rigTier: boneCount===53?'offline-53':'offline-23', triangles, vertices, boneCount, morphCount, clips }, model: new Blob([data.binary], { type: 'model/gltf-binary' }), reference: file, config };
       await save(asset);
-      emit({ status: 'completed', progress: 1, stageLabel: 'GLB', logs: data.warnings ?? [], resultModel: record(asset) });
+      emit({ status: 'completed', progress: 1, stageLabel: 'GLB', logs: [...(data.warnings??[]),...(data.partEvidence??[]).filter((p:{name:string})=>/^(jacket_torso|sleeve_|robe_inner|trouser_)/.test(p.name)).map((p:{name:string;completion?:{mode?:string;reason?:string}})=>[p.name,p.completion?.mode??'UV',p.completion?.reason].filter(Boolean).join(' · '))], resultModel: record(asset) });
     } catch (error) { fail(String(error)); }
   };
   const start = async () => {
     let spec;
     if (gemma) {
-      emit({status:'running',progress:.03,stageLabel:'Vigil Model · Quét tư thế, độ sâu và trang phục'});
+      emit({status:'running',progress:.03,stageLabel:'Vigil V6.5 · Quét tư thế, độ sâu đa GPU và trang phục'});
       try{spec=await profileFor(file,gemma instanceof File?gemma:undefined,true);}
       catch(error){
         if(gemma instanceof File)throw error;
@@ -96,7 +96,7 @@ export function generateOffline(file: File, config: GenerationConfig, face?:File
     }
     const scanUrl=new URL('./face/scan.js',document.baseURI).href;
     const isolated=config.personMatte===false?undefined:await cutout(file,scanUrl,spec?.matte);
-    worker.postMessage({ file, config, face, spec, scanUrl, isolated, liveReview:gemma===true,requestedGemma:!!gemma });
+    worker.postMessage({ file, config, face, back, left, spec, scanUrl, isolated, liveReview:gemma===true,requestedGemma:!!gemma });
   };
   void start().catch(e=>fail(String(e)));
   return { jobId };

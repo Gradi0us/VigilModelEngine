@@ -73,7 +73,7 @@ try{
  await screen(svg+'</svg>','v'+versions.at(-1)+'-scores');
  if(process.argv.includes('--renders')){
    const root='services/engine-api/workspace/exports/';
-   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F','v6.4/stance'];
+   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F','v6.4/stance','../audit65/fixed'];
    const titles=['Tripo · Tham chiếu',...versions.map(v=>'V'+v)];
    assert.equal(dirs.length,titles.length);
    await p.setViewportSize({width:315*dirs.length,height:1080});

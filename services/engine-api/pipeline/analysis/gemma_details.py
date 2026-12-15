@@ -76,16 +76,20 @@ def infer(image: Path, fields, description):
               "required":list(choices), "additionalProperties":False}
     answer=session.infer(cli,model,projector,image,description,schema)
     if answer:return answer
-    args = [str(cli), "-m", str(model), "--mmproj", str(projector),
-            "--image", str(image.resolve()), "-ngl", "0", "--no-mmproj-offload",
-            "--jinja", "--no-warmup", "-t", "5", "-c", "4096", "-n", "512",
-            "--temp", "0", "--json-schema", json.dumps(schema), "-sys", "Classify visible details. Output raw JSON only.",
-            "-p", description+" Output one JSON object. Use only these options: "+json.dumps(choices)]
-    proc = subprocess.run(args, cwd=cli.parent, timeout=240, capture_output=True,
-                          env=dict(os.environ, PATH=str(cli.parent)+os.pathsep+os.getenv("PATH","")),
-                          text=True, encoding="utf8", errors="replace")
-    raw = _extract_json_block(proc.stdout) or _extract_json_block(proc.stderr)
-    if proc.returncode or not raw:
+    ngl = os.getenv("VIGIL_GEMMA_NGL", "99").strip() or "99"
+    vk_env = dict(os.environ, PATH=str(cli.parent) + os.pathsep + os.getenv("PATH", ""), GGML_VK_FORCE_MAX_ALLOCATION_SIZE="268435456")
+    for ngl_val, extra in ((ngl, []), ("0", ["--no-mmproj-offload"])):
+        args = [str(cli), "-m", str(model), "--mmproj", str(projector),
+                "--image", str(image.resolve()), "-ngl", ngl_val, *extra,
+                "--jinja", "--no-warmup", "-t", "5", "-c", "4096", "-n", "512",
+                "--temp", "0", "--json-schema", json.dumps(schema), "-sys", "Classify visible details. Output raw JSON only.",
+                "-p", description + " Output one JSON object. Use only these options: " + json.dumps(choices)]
+        proc = subprocess.run(args, cwd=cli.parent, timeout=240, capture_output=True,
+                              env=vk_env, text=True, encoding="utf8", errors="replace")
+        raw = _extract_json_block(proc.stdout) or _extract_json_block(proc.stderr)
+        if proc.returncode == 0 and raw:
+            break
+    else:
         raise RuntimeError(f"Gemma returned no valid JSON (exit {proc.returncode})")
     details = {k:raw[k] for k, options in choices.items() if raw.get(k) in options}
     return details

@@ -1,5 +1,14 @@
 # Vigil Model Engine
 
+## Vigil Engine · V6.5 RC1
+
+[Đánh giá sau sửa](docs/REPORT-v6-vigil-65-review.md) · [Kế hoạch](docs/PLAN-v6-vigil-65.md)
+
+81,31/100 trên bốn mẫu phát triển. Giữ V6.4 làm mốc ổn định. Ảnh lưng do thuật toán ước lượng chỉ dùng để xem trước.
+
+![So sánh Vigil](docs/benchmarks/v6.5-scores.png)
+![Player](docs/benchmarks/v6.5-player.png)
+
 ## Vigil Engine · V6.4 thử nghiệm
 
 [Đánh giá V6.4](docs/REPORT-v6-vigil-64.md) · [Số đo](docs/benchmarks/v6.4-runs.json) · [Kế hoạch V6.5 trên GPU](docs/PLAN-v6-vigil-65.md)
@@ -93,6 +102,8 @@ See [docs/REPORT-v1-multi-sample-benchmark-qa.md](docs/REPORT-v1-multi-sample-be
 - `services/engine-api`: Zero-external-framework `ThreadingHTTPServer` + SSE job streaming + Blender 5.3 / Real-PLKSR / YOLO26 / DA3+DA2 / Gemma 4 Vision pipeline + cloud adapters.
 - `benchmarks`: 6-sample manifest + automated CV audit & Playwright WebGL verification harness.
 - [docs/DESIGN-v1-vigil-model-engine-deep-research.md](docs/DESIGN-v1-vigil-model-engine-deep-research.md): L5 Deep Research specification covering optimal bone budgets and Image-to-3D + Rigging architecture.
+- [docs/PLAN-v6-vigil-65.md](docs/PLAN-v6-vigil-65.md): V6.5 technical roadmap (rear garment recovery, multi-view pre-generation, 90° neck anatomy, and cross-vendor multi-GPU architecture).
+- [docs/REPORT-v6-vigil-65.md](docs/REPORT-v6-vigil-65.md): V6.5 implementation report, live RX 6600M Vulkan + DirectML GPU benchmarks, and `:5199` Playwright verification.
 - [docs/RESEARCH-v1-tripo-ai-architecture-and-vigil-blueprint.md](docs/RESEARCH-v1-tripo-ai-architecture-and-vigil-blueprint.md): Tripo AI architecture study & Vigil blueprint.
 - [docs/RESEARCH-v2-matting-fingertips-contour-and-gemma-backview.md](docs/RESEARCH-v2-matting-fingertips-contour-and-gemma-backview.md): Deep dive on 3-stage matting, 21-landmark fingertips, SDF iso-contouring, and Gemma 4 back-view synthesis.
 - [docs/REPORT-v1-multi-sample-benchmark-qa.md](docs/REPORT-v1-multi-sample-benchmark-qa.md): Multi-sample benchmark report & agent continuation handoff.

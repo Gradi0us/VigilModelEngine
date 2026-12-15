@@ -91,12 +91,21 @@ def run_tiled_sr_4x(sess: ort.InferenceSession, img_bgr: np.ndarray, tile: int =
     return cv2.cvtColor((sr_rgb * 255.0).astype(np.uint8), cv2.COLOR_RGB2BGR)
 
 
+def _make_ort_session(onnx_path: Path) -> ort.InferenceSession:
+    try:
+        from gpu_runtime import create_onnx_session
+        sess, _ = create_onnx_session(onnx_path, preferred="auto")
+        return sess
+    except Exception:
+        return ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+
+
 def upscale_smart(img_bgr: np.ndarray, max_dim: int = 2048) -> np.ndarray:
     h, w = img_bgr.shape[:2]
     m = max(h, w)
     if m < 950 and PLKSR_ONNX.is_file():
         print("[1/6] Running Real-PLKSR 4x super-resolution ONNX...", flush=True)
-        sess = ort.InferenceSession(str(PLKSR_ONNX), providers=["CPUExecutionProvider"])
+        sess = _make_ort_session(PLKSR_ONNX)
         work = img_bgr
         if max(h, w) > 512:
             scale = 512.0 / max(h, w)
@@ -177,7 +186,7 @@ def _run_birefnet_lite(biref_path: Path, rgb: np.ndarray) -> np.ndarray:
     mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
     std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
     ten = np.transpose((rs - mean) / std, (2, 0, 1))[None, ...].astype(np.float32)
-    sess = ort.InferenceSession(str(biref_path), providers=["CPUExecutionProvider"])
+    sess = _make_ort_session(biref_path)
     out = sess.run(None, {sess.get_inputs()[0].name: ten})[0]
     logits = np.squeeze(out).astype(np.float32)
     prob = 1.0 / (1.0 + np.exp(-np.clip(logits, -30.0, 30.0)))
@@ -208,7 +217,7 @@ def _run_vitmatte(vit_path: Path, rgb: np.ndarray, rough_alpha: np.ndarray) -> n
         inp4 = np.pad(inp4, ((0, pad_h), (0, pad_w), (0, 0)), mode="constant", constant_values=0.0)
     ten = np.transpose(inp4, (2, 0, 1))[None, ...].astype(np.float32)
 
-    sess = ort.InferenceSession(str(vit_path), providers=["CPUExecutionProvider"])
+    sess = _make_ort_session(vit_path)
     alpha_pred = sess.run(None, {sess.get_inputs()[0].name: ten})[0][0, 0, :wh, :ww]
     alpha_pred = np.clip(alpha_pred, 0.0, 1.0).astype(np.float32)
     alpha_pred[sure_bg] = 0.0

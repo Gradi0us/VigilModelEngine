@@ -209,6 +209,26 @@ def _gpu_info() -> tuple[bool, str | None]:
     return info
 
 
+def _detect_gpu_summary(cuda_gpu: Optional[str]) -> str:
+    if cuda_gpu:
+        return cuda_gpu
+    try:
+        analysis_dir = str(ENGINE_DIR / "pipeline" / "analysis")
+        if analysis_dir not in sys.path:
+            sys.path.insert(0, analysis_dir)
+        from gpu_runtime import resolve_onnx_providers
+        chain, meta = resolve_onnx_providers("auto")
+        adapter = meta.get("selectedAdapter") or {}
+        ep = chain[0][0] if isinstance(chain[0], tuple) else chain[0]
+        if adapter.get("name") and ep != "CPUExecutionProvider":
+            return f"{adapter['name']} ({ep} + Vulkan Gemma)"
+        if adapter.get("name"):
+            return f"{adapter['name']} (Vulkan Gemma / {ep})"
+    except Exception:
+        pass
+    return "AMD Radeon RX 6600M (CPU PyTorch)"
+
+
 def health() -> dict:
     cuda, gpu = _gpu_info()
     probe = ADAPTERS["local-blender-cv"].probe()
@@ -220,7 +240,7 @@ def health() -> dict:
         "blenderPath": probe["blenderPath"],
         "blenderAvailable": probe["blenderAvailable"],
         "cudaAvailable": cuda,
-        "gpuName": gpu or "AMD Radeon RX 6600M (CPU PyTorch)",
+        "gpuName": _detect_gpu_summary(gpu),
         "vramGb": 8,
         "da3Available": probe["da3Available"],
         "plksrAvailable": probe["plksrAvailable"],
@@ -554,6 +574,8 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
                 return self._json(200, delight(body))
             if path == "/api/refine-parts":
                 return self._refine_parts(body)
+            if path == "/api/multiview":
+                return self._multiview(body)
             return self._error(404, f"Not found: {path}")
         except PipelineError as exc:
             return self._error(400, str(exc))
@@ -628,6 +650,33 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
             if (src_dir / fname).is_file():
                 req[key] = "data:image/jpeg;base64," + base64.b64encode((src_dir / fname).read_bytes()).decode("ascii")
         return self._generate(req)
+
+    def _multiview(self, body: dict):
+        data_url = str(body.get("imageDataUrl") or "")
+        if not data_url:
+            raise PipelineError("imageDataUrl is required")
+        raw_b64 = data_url.split(",", 1)[1] if "," in data_url else data_url
+        try:
+            raw_bytes = base64.b64decode(raw_b64)
+        except Exception as exc:
+            raise PipelineError(f"Invalid base64 imageDataUrl: {exc}") from exc
+        if len(raw_bytes) > MAX_BODY_BYTES:
+            raise PipelineError("Image exceeds max size")
+
+        import cv2
+        import numpy as np
+        arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise PipelineError("Could not decode image")
+
+        analysis_dir = str(ENGINE_DIR / "pipeline" / "analysis")
+        if analysis_dir not in sys.path:
+            sys.path.insert(0, analysis_dir)
+        from multiview_regen import generate_missing_views
+
+        res = generate_missing_views(bgr, use_gemma=bool(body.get("useGemma", True)))
+        return self._json(200, res)
 
     def _stream(self, job: Job):
         q: queue.Queue = queue.Queue(maxsize=1000)

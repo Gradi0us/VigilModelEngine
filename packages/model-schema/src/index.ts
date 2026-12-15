@@ -245,10 +245,10 @@ export interface EngineBackendDescriptor {
 
 export const ENGINE_BACKENDS: EngineBackendDescriptor[] = [
   {
-    id: 'vigil-offline', name: 'Vigil V6.4 Offline', badge: 'Alpha',
+    id: 'vigil-offline', name: 'Vigil V6.5 Offline', badge: 'V6.5',
     runsLocally: true, minVramGb: 0,
-    descriptionVi: 'Dựng nhân vật cổ trang nhiều lớp ngay trên thiết bị.',
-    descriptionEn: 'Build a layered character directly on this device.',
+    descriptionVi: 'V6.5: tái dựng họa tiết áo sau tự kiểm chứng, depth đa GPU kiểu WebEdit và bằng chứng từng bộ phận.',
+    descriptionEn: 'V6.5: self-validated rear garment recovery, multi-GPU depth, and per-part evidence.',
   },
   {
     id: 'local-blender-cv',

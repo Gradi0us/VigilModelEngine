@@ -27,17 +27,29 @@ class Vision:
                     self.url='http://127.0.0.1:'+str(s.getsockname()[1])
                 token=secrets.token_hex(24)
                 self.headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'}
-                args=[str(exe),'-m',str(model),'--mmproj',str(projector),'--host','127.0.0.1',
-                      '--port',self.url.split(':')[-1],'--api-key',token,'-ngl','0','--no-mmproj-offload',
-                      '--jinja','--no-warmup','-t','5','-c','4096','-np','1']
-                self.proc=subprocess.Popen(args,cwd=cli.parent,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                    creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-                start=time.monotonic()
-                while self.proc.poll() is None and time.monotonic()-start<65:
-                    try:
-                        with self.http.open(urllib.request.Request(self.url+'/health',headers=self.headers),timeout=2):break
-                    except OSError:time.sleep(.25)
-                else:raise RuntimeError('Vision startup failed')
+                ngl = os.getenv('VIGIL_GEMMA_NGL', '99').strip() or '99'
+                vk_env = dict(os.environ, GGML_VK_FORCE_MAX_ALLOCATION_SIZE='268435456')
+                vk_env['PATH'] = str(cli.parent) + os.pathsep + vk_env.get('PATH', '')
+
+                def _launch(ngl_val: str, extra: list[str]) -> bool:
+                    args = [str(exe), '-m', str(model), '--mmproj', str(projector), '--host', '127.0.0.1',
+                            '--port', self.url.split(':')[-1], '--api-key', token, '-ngl', ngl_val, *extra,
+                            '--jinja', '--no-warmup', '-t', '5', '-c', '4096', '-np', '1']
+                    self.proc = subprocess.Popen(args, cwd=cli.parent, env=vk_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                    start = time.monotonic()
+                    while self.proc.poll() is None and time.monotonic() - start < 65:
+                        try:
+                            with self.http.open(urllib.request.Request(self.url + '/health', headers=self.headers), timeout=2):
+                                return True
+                        except OSError:
+                            time.sleep(.25)
+                    self.close()
+                    return False
+
+                # Try full Vulkan GPU offload first (LLM + mmproj vision), fall back to CPU only if GPU init fails
+                if not _launch(ngl, []) and not _launch('0', ['--no-mmproj-offload']):
+                    raise RuntimeError('Vision startup failed')
             payload={'messages':[{'role':'user','content':[
                 {'type':'image_url','image_url':{'url':'data:image/png;base64,'+base64.b64encode(image.read_bytes()).decode()}},
                 {'type':'text','text':description+' Use only these options: '+json.dumps({k:v['enum'] for k,v in schema['properties'].items()})+'. Return JSON only.'}]}],

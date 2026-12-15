@@ -10,12 +10,47 @@ import type { DetailSpec } from './regalia';
 import {scanHands} from './fitted/hands';
 import {review} from './fitted/review';
 import {fitFromReference} from './fitted';
+import type {BackReference} from './fitted/project';
 import { buildCharacter } from './geometry';
 
-self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationConfig; scanUrl:string; isolated?:Cutout; face?:File|null;liveReview?:boolean;requestedGemma?:boolean;spec?:DetailSpec }>) => {
+async function decodeBackRef(file: File): Promise<BackReference | undefined> {
+  const bmp = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1024 / Math.max(1, bmp.width, bmp.height));
+    const w = Math.max(16, Math.round(bmp.width * scale)), h = Math.max(16, Math.round(bmp.height * scale));
+    const c = new OffscreenCanvas(w, h);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.drawImage(bmp, 0, 0, w, h);
+    const image = ctx.getImageData(0, 0, w, h);
+    const d = image.data;
+    // Estimate uniform studio border colour (median corner 3x3 average)
+    const br = (d[0] + d[(w - 1) * 4] + d[(h - 1) * w * 4]) / 3;
+    const bg = (d[1] + d[(w - 1) * 4 + 1] + d[(h - 1) * w * 4 + 1]) / 3;
+    const bb = (d[2] + d[(w - 1) * 4 + 2] + d[(h - 1) * w * 4 + 2]) / 3;
+    const mask = new Uint8Array(w * h);
+    let minX = w, minY = h, maxX = 0, maxY = 0, sumX = 0, cnt = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, o = i * 4;
+      const dist = Math.abs(d[o] - br) + Math.abs(d[o + 1] - bg) + Math.abs(d[o + 2] - bb);
+      if (d[o + 3] > 128 && dist > 26) {
+        mask[i] = 1;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        sumX += x; cnt++;
+      }
+    }
+    if (cnt < 200 || maxY <= minY) return undefined;
+    return { image, mask, bounds: { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 }, axis: sumX / cnt };
+  } finally {
+    bmp.close();
+  }
+}
+
+self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationConfig; scanUrl:string; isolated?:Cutout; face?:File|null; back?:File|null; left?:File|null; liveReview?:boolean;requestedGemma?:boolean;spec?:DetailSpec }>) => {
   try {
     const progress = (value: number, stage: string) => self.postMessage({ value, stage });
-    progress(0.08, 'Phân tích ảnh');
+    progress(0.08, 'V6.5 · Phân tích ảnh');
     const isolated=data.config.personMatte===false?undefined:
       data.isolated??await cutout(data.file,data.scanUrl,data.spec?.matte);
     const source=isolated?new File([isolated.blob],'person.png',{type:'image/png'}):data.file;
@@ -45,14 +80,53 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
         analysis.warnings.push('Không quét được mặt. Đang dùng lưới mặt dự phòng.');
       }
     }
-    progress(0.35, 'Dựng hình và các lớp trang phục');
+    progress(0.35, 'V6.5 · Tách lớp & dựng hình mặt sau');
     const fitted=analysis.bounds.h>120 && analysis.bounds.w/analysis.bounds.h<.66;
     if(fitted)progress(.38,'Quét ngón tay và các lớp trang phục');
     const hands=fitted?await scanHands(data.file,data.scanUrl,analysis).catch(()=>{
       analysis.warnings.push('Không quét được bàn tay. Dùng dáng ngón tay ước lượng.');
       return {};
     }):{};
-    const group = fitted ? fitFromReference(analysis,data.config,portrait,data.spec,hands) :
+    progress(.46,'Đối chiếu mặt trước, lưng và góc nghiêng');
+    let backRef=fitted&&data.back?await decodeBackRef(data.back).catch(()=>undefined):undefined;
+    if(backRef){
+      const front=await decodeBackRef(data.file).catch(()=>undefined);
+      if(front){
+        let match=0,n=0;
+        const w=front.image.width,h=front.image.height;
+        if(backRef.image.width===w&&backRef.image.height===h){
+          for(let i=0;i<w*h;i+=7){
+            const j=i+w-1-2*(i%w);
+            if(!front.mask[i]||!backRef.mask[j])continue;
+            n++;
+            if([0,1,2].every(k=>Math.abs(front.image.data[4*i+k]-backRef!.image.data[4*j+k])<4))match++;
+          }
+        }
+        if((n>100&&match/n>.36)||data.back?.name==='gemma_back_180.png')backRef=undefined;
+      }
+    }
+    if(data.back&&!backRef)analysis.warnings.push('Bỏ ảnh lưng không hợp lệ hoặc giống ảnh trước lật. Dựng theo UV.');
+    const side=fitted&&data.left&&data.left.name!=='v65_side_90.png'?await decodeBackRef(data.left).catch(()=>undefined):undefined;
+    if(side){
+      const {bounds,mask,image}=side;
+      const widths:number[]=[];
+      for(let t=.24;t<.38;t+=.01){
+        let longest=0,run=0;
+        const start=Math.floor(bounds.y+t*bounds.h)*image.width;
+        for(let i=0;i<image.width;i++){
+          run=mask[start+i]?run+1:0;
+          longest=Math.max(longest,run);
+        }
+        widths.push(longest/bounds.h);
+      }
+      const depth=widths.sort((a,b)=>a-b)[widths.length>>1];
+      if(depth>.09&&depth<.23&&bounds.w/bounds.h<.45){
+        data.config={...data.config,bodyDepth:Math.min(1.3,Math.max(.85,(data.config.bodyDepth??1)*.6+.4*depth/.155))};
+        analysis.warnings.push('Đã dùng bề rộng thân từ ảnh nghiêng để ước lượng độ dày.');
+      }
+    }
+    progress(.54,backRef?'Chiếu ảnh lưng bổ sung':'Suy đoán vải khuất từ mặt trước');
+    const group = fitted ? fitFromReference(analysis,data.config,portrait,data.spec,hands,backRef) :
       buildCharacter(analysis, data.config, portrait, data.spec);
     if (!fitted && !portrait && data.config.preserveFaceLikeness) applyReferenceTexture(group, analysis);
     if(fitted&&data.liveReview&&data.spec&&(data.config.gemmaReviewPasses??2)>0){
@@ -66,18 +140,27 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
     group.userData.vigil = { matte:isolated?.method, gemma:data.spec ? {...data.spec,clothField:undefined,portrait:undefined,matte:undefined} : undefined, face:portrait?.info, profile: analysis.profileFit, proportions: analysis.proportions, sourceBounds: analysis.bounds, warnings: analysis.warnings };
     group.updateMatrixWorld(true);
     let triangles = 0, vertices = 0, boneCount = 0, morphCount = 0;
+    const partEvidence: Array<{ name: string; completion?: unknown; depthTexels?: number }> = [];
     group.traverse(node => {
       if (node instanceof Bone) boneCount++;
       if (!(node instanceof Mesh)) return;
+      if (node.userData.completion || node.userData.weave?.depthTexels) {
+        partEvidence.push({
+          name: node.name || 'part',
+          completion: node.userData.completion,
+          depthTexels: node.userData.weave?.depthTexels,
+        });
+      }
       const attr = node.geometry.getAttribute('position');
       vertices += attr.count;
       triangles += (node.geometry.index?.count ?? attr.count) / 3;
       morphCount = Math.max(morphCount, node.morphTargetInfluences?.length ?? 0);
     });
-    progress(0.78, 'Xuất GLB');
+    (group.userData.vigil as Record<string, unknown>).parts = partEvidence;
+    progress(0.78, 'V6.5 · Xuất GLB');
     const binary = await new GLTFExporter().parseAsync(group, { binary: true, animations: group.animations });
     if (!(binary instanceof ArrayBuffer)) throw new Error('GLB export failed');
-    self.postMessage({ binary, hasGemma:!!data.spec, triangles, vertices, boneCount, morphCount, clips: group.animations.map(a => a.name), warnings: analysis.warnings }, { transfer: [binary] });
+    self.postMessage({ binary, hasGemma:!!data.spec, triangles, vertices, boneCount, morphCount, clips: group.animations.map(a => a.name), warnings: analysis.warnings, partEvidence }, { transfer: [binary] });
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : String(error) });
   }

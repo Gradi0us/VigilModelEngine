@@ -1,4 +1,4 @@
-﻿import { createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, relative, sep } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
@@ -34,6 +34,7 @@ export function offlineStudio(): Plugin {
         'const assets = ' + JSON.stringify(entries.map(name => './' + name)) + ';',
         `const urls = new Set(assets.map(name => new URL(name, self.registration.scope).href));
 self.addEventListener('install', event => {
+  self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     try {

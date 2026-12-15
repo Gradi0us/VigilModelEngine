@@ -70,18 +70,33 @@ export function displaceCloth(group:THREE.Group,a:CharacterAnalysis,f:Fit,field:
   if(count)group.userData.depthTrial={vertices:count,peakMm:peak*1000,estimated:true};
 }
 
-export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:number,recover:boolean,hints?:import('../regalia').DetailSpec['details'],field?:Field){
+export interface BackReference {
+  image: ImageData;
+  mask: Uint8Array;
+  bounds: { x: number; y: number; w: number; h: number };
+  axis: number;
+}
+
+export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:number,recover:boolean,hints?:import('../regalia').DetailSpec['details'],field?:Field,backRef?:BackReference){
   const sample=decoder(field);
   const {image,mask,bounds}=a, {width:w,height:h,data}=image;
   const z=new Float32Array(w*h).fill(-999);
   const meshes=group.children.filter((obj):obj is THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>=>obj instanceof THREE.Mesh);
   const parts=new Set(meshes.map(m=>m.name));
+  const zBack=backRef?new Float32Array(backRef.image.width*backRef.image.height).fill(999):undefined;
   const charts=meshes.map(obj=>{
     const g=obj.geometry,p=g.getAttribute('position'),idx=g.index!;
     const sx=new Float32Array(p.count),sy=new Float32Array(p.count);
+    const sbx=backRef?new Float32Array(p.count):undefined;
+    const sby=backRef?new Float32Array(p.count):undefined;
     for(let k=0;k<p.count;k++){
       sx[k]=f.axis+bounds.h*p.getX(k)/f.bodyHeight-.5;
       sy[k]=bounds.y+bounds.h*(1-p.getY(k)/f.bodyHeight)-.5;
+      if(backRef&&sbx&&sby){
+        // 180-deg rear camera flips world X relative to the front view axis
+        sbx[k]=backRef.axis-backRef.bounds.h*p.getX(k)/f.bodyHeight-.5;
+        sby[k]=backRef.bounds.y+backRef.bounds.h*(1-p.getY(k)/f.bodyHeight)-.5;
+      }
     }
     for(let i=0;i<idx.count;i+=3){
       const l=idx.getX(i),m=idx.getX(i+1),r=idx.getX(i+2);
@@ -90,10 +105,17 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         const j=y*w+x;
         z[j]=Math.max(z[j],A*zl+B*zm+C*zr);
       });
+      if(backRef&&zBack&&sbx&&sby){
+        const bw=backRef.image.width,bh=backRef.image.height;
+        raster(bw,bh,sbx[l],sby[l],sbx[m],sby[m],sbx[r],sby[r],(x,y,A,B,C)=>{
+          const j=y*bw+x;
+          zBack[j]=Math.min(zBack[j],A*zl+B*zm+C*zr);
+        });
+      }
     }
-    return {obj,g,p,idx,sx,sy};
+    return {obj,g,p,idx,sx,sy,sbx,sby};
   });
-  for(const {obj,g,p,idx,sx,sy} of charts){
+  for(const {obj,g,p,idx,sx,sy,sbx,sby} of charts){
     if(!obj.userData.bake)continue;
     const uv=g.getAttribute('uv');
     if(!uv)continue;
@@ -167,6 +189,37 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         if(depth&&sample)depth[v*width+u]=sample((x+.5)/w,(y+.5)/h);
         painted[v*width+u]=1;covered++;
       });
+    }
+    // Second pass: project real back-view reference onto back-facing UV pixels not painted from front
+    if(backRef&&zBack&&sbx&&sby&&!hair&&!backHead&&obj.name!=='head_face'){
+      const bw=backRef.image.width,bh=backRef.image.height,bdata=backRef.image.data,bmask=backRef.mask;
+      for(let i=0;i<idx.count;i+=g.userData.exterior?6:3){
+        if(g.userData.exterior&&i>=6*g.userData.exterior)break;
+        const l=idx.getX(i),m=idx.getX(i+1),r=idx.getX(i+2);
+        const zl=p.getZ(l),zm=p.getZ(m),zr=p.getZ(r);
+        if(Math.min(zl,zm,zr)>.015)continue;
+        raster(width,height,uv.getX(l)*width-.5,uv.getY(l)*height-.5,
+          uv.getX(m)*width-.5,uv.getY(m)*height-.5,uv.getX(r)*width-.5,uv.getY(r)*height-.5,(u,v,A,B,C)=>{
+          const dstId=v*width+u;
+          if(painted[dstId])return;
+          const pz=A*zl+B*zm+C*zr;
+          if(pz>.008)return;
+          const bx=A*sbx[l]+B*sbx[m]+C*sbx[r],by=A*sby[l]+B*sby[m]+C*sby[r];
+          if(bx<0||by<0||bx>=bw-1||by>=bh-1)return;
+          const bj=Math.round(by)*bw+Math.round(bx);
+          const dzBack=pz-zBack[bj];
+          if(!bmask[bj]||dzBack>.016||dzBack<-.034)return;
+          const factor=1-smooth((dzBack-.004)/.010);
+          const ix=Math.floor(bx),iy=Math.floor(by),dx=bx-ix,dy=by-iy;
+          const off=(iy*bw+ix)*4,dst=dstId*4;
+          for(let k=0;k<3;k++){
+            const top=bdata[off+k]*(1-dx)+bdata[off+k+4]*dx;
+            const bot=bdata[off+k+4*bw]*(1-dx)+bdata[off+k+4*bw+4]*dx;
+            rgba[dst+k]=clamp(Math.round(base[k]*(1-factor)+(top*(1-dy)+bot*dy)*factor),0,255);
+          }
+          painted[dstId]=1;covered++;
+        });
+      }
     }
     const coverage=new Uint32Array(32);
     const patches:number[]=[];

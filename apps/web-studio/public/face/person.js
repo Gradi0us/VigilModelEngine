@@ -6,10 +6,19 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 function smooth(x){x=clamp(x);return x*x*(3-2*x);}
 async function personPrior(bitmap,w,h){
   const base=new URL('./',self.location.href).href;
-  const model=await ImageSegmenter.createFromOptions(await FilesetResolver.forVisionTasks(base+'runtime'),{
-    baseOptions:{modelAssetPath:base+'person.tflite',delegate:'CPU'},
-    runningMode:'IMAGE',outputCategoryMask:false,outputConfidenceMasks:true
-  });
+  const fileset=await FilesetResolver.forVisionTasks(base+'runtime');
+  let model;
+  try{
+    model=await ImageSegmenter.createFromOptions(fileset,{
+      baseOptions:{modelAssetPath:base+'person.tflite',delegate:'GPU'},
+      runningMode:'IMAGE',outputCategoryMask:false,outputConfidenceMasks:true
+    });
+  }catch{
+    model=await ImageSegmenter.createFromOptions(fileset,{
+      baseOptions:{modelAssetPath:base+'person.tflite',delegate:'CPU'},
+      runningMode:'IMAGE',outputCategoryMask:false,outputConfidenceMasks:true
+    });
+  }
   const scale=Math.min(1,512/Math.max(w,h));
   const canvas=new OffscreenCanvas(Math.round(w*scale)||1,Math.round(h*scale)||1);
   canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);

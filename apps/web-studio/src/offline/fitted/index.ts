@@ -18,9 +18,9 @@ import {fittedHead} from './head';
 import {fittedRobe} from './robe';
 import {fittedLimbs} from './limbs';
 import {fittedOrnaments} from './ornaments';
-import {project,displaceCloth} from './project';
+import {project,displaceCloth,type BackReference} from './project';
 
-export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portrait:Portrait|undefined,spec?:DetailSpec,hands:HandScans={}){
+export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portrait:Portrait|undefined,spec?:DetailSpec,hands:HandScans={},backRef?:BackReference){
   a={...a,bounds:{...a.bounds}};
   a.mask=recoverFabricMask(a);
   const f=measure(a,portrait,wardrobe(a,spec));
@@ -52,7 +52,7 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   tailor(b);
   b.finish();
   for(const m of b.group.children)if(m instanceof THREE.Mesh)m.userData.layer=materialLayer(m.name);
-  project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details,spec?.clothField);
+  project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details,spec?.clothField,backRef);
   b.group.userData.autoLOD=cfg.generateLODs!==false;
   allocate(b);
   displaceCloth(b.group,a,f,spec?.clothField);
@@ -60,6 +60,6 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   if(b.group.userData.grip?.passed===false)
     a.warnings.push('Tư thế gập ngón vượt ngưỡng biến dạng. Kiểm tra clip Hand_Grip trước khi dùng.');
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.4',measurements,gapRows};
+  b.group.userData.fit={version:'6.5',usedBackRef:!!backRef,measurements,gapRows};
   return b.group;
 }

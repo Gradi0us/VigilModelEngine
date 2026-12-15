@@ -69,7 +69,11 @@ def garment(image, used):
     if not sr.exists():
         sr = cv.PLKSR_ONNX
     if sr.is_file() and max(width, height) <= 384:
-        net = cv.ort.InferenceSession(str(sr), providers=["CPUExecutionProvider"])
+        try:
+            from gpu_runtime import create_onnx_session
+            net, _ = create_onnx_session(sr, preferred="auto")
+        except Exception:
+            net = cv.ort.InferenceSession(str(sr), providers=["CPUExecutionProvider"])
         patch = cv.run_tiled_sr_4x(net, image[roi])
         gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY).astype(np.float32)
         detail = cv2.resize(gray - cv2.GaussianBlur(gray, (0, 0), 3),

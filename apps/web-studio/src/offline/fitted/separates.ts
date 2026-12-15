@@ -13,15 +13,31 @@ export function separates(b:Builder,image:CharacterAnalysis){
   };
   const y=f.belt,r=f.shoulder*.78;
   const w=radiusAt(y,Math.max(f.waist,f.shoulder*.55)+.006)-.006;
-  const neck=f.chin+.004;
-  tube('jacket_stand_collar',[[neck,.033,.034,f.headOffset],[neck+.021,.036,.036,f.headOffset],
-    [.18,.05,.048,f.offset]],ivory,chest,detail);
-  tube('jacket_torso',[[neck+.015,.03,.035,f.headOffset],[.166,r*.78,.046,f.offset],
+  const neck=Math.max(.08,f.chin+.004);
+  const collarBase=Math.max(neck+.036,.182);
+  tube('jacket_stand_collar',[[neck,.033,.035,f.headOffset],[mix(neck,collarBase,.45),.037,.038,f.headOffset],
+    [collarBase,.05,.048,f.offset]],ivory,chest,detail);
+  const torso0=Math.min(neck+.015,collarBase-.008);
+  tube('jacket_torso',[[torso0,.03,.035,f.headOffset],[mix(torso0,.196,.48),r*.78,.046,f.offset],
     [.196,r*1.10,.055,f.offset],[.242,radiusAt(.242,r),.064,f.offset],[.297,radiusAt(.297,r*.90),.062,f.offset],
     [y-.012,w+.006,.056,f.shift(y)],[y+.018,w+.007,.054,f.shift(y)]],ivory,chest,detail*2,true,
     (a,v)=>.0019*Math.sin(13*a+6*v)*v);
   // A continuous shirt does not need a synthetic belt at the fallback waist.
-  const belt=f.beltEvidence||['buckle','sash'].includes(b.spec?.details.belt??'');
+  // Inspect both flanks at the waist. A centre-only buckle under an
+  // open jacket must not become a full belt outside the back panel.
+  const {bounds,image:src,mask}=image;
+  const sample=(t:number,x:number)=>{
+    const i=Math.round(bounds.y+bounds.h*t)*src.width+Math.round(f.axis+bounds.h*(f.shift(t)+x));
+    return mask[i]?[0,1,2].map(k=>src.data[4*i+k]):undefined;
+  };
+  const band=(x:number)=>{
+    const top=sample(y-.038,x),mid=sample(y,x),bottom=sample(y+.038,x);
+    if(!top||!mid||!bottom)return 0;
+    return Math.hypot(...mid.map((c,i)=>c-(top[i]+bottom[i])*.5));
+  };
+  const tucked=f.beltEvidence&&band(0)>45&&[-1,1].every(s=>band(s*w*.76)<32);
+  const belt=!tucked&&(f.beltEvidence||['buckle','sash'].includes(b.spec?.details.belt??''));
+  b.group.userData.beltPlacement=tucked?'under-outer':belt?'external':'unconfirmed';
   if(belt)tube('waist_sash',[[y-.017,w+.009,.061,f.shift(y)],[y-.015,w+.012,.064,f.shift(y)],
     [y+.013,w+.014,.065,f.shift(y)],[y+.016,w+.012,.062,f.shift(y)]],lining,hips,detail*2);
   const end=clamp(f.style.join,.495,.62);

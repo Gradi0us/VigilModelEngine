@@ -1,6 +1,6 @@
-# Vigil Engine V6.5 · Phân tích nhân vật, tái dựng mặt sau và hai model Large trên GPU
+# Vigil Engine V6.5 · Phân tích nhân vật, tái dựng mặt sau và hai model Large trên mọi GPU
 
-15/12/2026 · [Kết quả V6.4](REPORT-v6-vigil-64.md). Chỉ tập trung desktop offline. Các ngưỡng dưới đây là đề xuất để nghiệm thu.
+15/12/2026 · [Báo cáo triển khai & đo V6.5](REPORT-v6-vigil-65.md) · [Kết quả V6.4](REPORT-v6-vigil-64.md). Chỉ tập trung desktop offline (hỗ trợ **mọi GPU** theo kiến trúc đa nền tảng của Vigil WebEdit, kiểm thử cục bộ trên AMD Radeon RX 6600M). Các ngưỡng dưới đây là đề xuất để nghiệm thu.
 
 ## Bài học cần áp dụng
 
@@ -49,13 +49,26 @@ Mục tiêu là trả lời ba câu cho từng vùng ngay khi tạo nhân vật.
 - [ ] Giữ phép đo V6.4. Player có màu phía sau 80,78/100 và IoU sau 89,18/100 dù thiếu hoa. Vì vậy phải kèm ảnh cận và kiểm đúng họa tiết. Mục tiêu đề xuất cho bốn mẫu Tripo là tăng màu sau từ 80,01 lên ≥82,01, giữ màu trước ≥92,69, đồng thời đạt các mục tiêu P1. Công bố từng phương án bật/tắt và cả trường hợp giảm.
 - [ ] Báo cáo GitHub có cặp trước/sau, cận vai–lưng–gấu–quần cùng góc, lớp suy đoán và bảng điểm. Chỉ dùng ảnh được phép công bố.
 
-## P0 · Chạy V2 Large và V3 Mono Large trên Radeon RX 6600M
+## P0 · Sinh đa góc tham chiếu trước khi dựng 3D & Sửa giải phẫu cổ 90°
 
-- [ ] Tạo môi trường runtime GPU riêng, giữ bản CPU hiện tại để đối chứng. Đóng băng trọng số theo revision trong desktop_depth.py. Xuất từng mạng sang ONNX từ bản đã kiểm tra, kiểm shape, chuẩn hóa ảnh, thứ tự kênh, nội suy và phép đổi V3 sang nghịch đảo. Giữ phép tính chuẩn hóa ở FP32, thử FP16 sau khi đối chiếu FP32.
-- [ ] Thử [ONNX Runtime DirectML](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html) trên Windows. Xác nhận đúng adapter AMD, tránh adapter màn hình ảo. Với DirectML đặt ORT_SEQUENTIAL và tắt memory pattern. Tách phiên cho từng mạng. Nếu op không hỗ trợ, ghi tên và tỷ lệ thời gian chạy CPU trong [bản ghi thực thi](https://onnxruntime.ai/docs/performance/tune-performance/profiling-tools.html).
-- [ ] Chạy cả hai model trên GPU lần lượt cho cùng ảnh. Đo VRAM đỉnh trước khi thử giữ cả hai phiên trong bộ nhớ. Khi thiếu VRAM, giải phóng từng phiên rồi thử lại. Ghi rõ trường hợp dùng CPU. Không gắn nhãn GPU chỉ dựa trên tên provider.
-- [ ] Lưu thời gian nạp, suy luận nóng/lạnh, p50/p95, RAM, VRAM và lỗi từng vùng trên cùng đầu vào. Yêu cầu mỗi mạng có bằng chứng chạy GPU, không tràn bộ nhớ trong 20 lượt và sai lệch bản đồ đã chuẩn hóa so với CPU dưới 0,5% trung bình. Đo thêm thời gian từ ảnh đến GLB có Gemma.
-- [ ] Cho chọn CPU, một model trên GPU hoặc hai model trên cùng GPU. V2 Large ghi [CC BY-NC 4.0](https://huggingface.co/depth-anything/Depth-Anything-V2-Large-hf). Tách tùy chọn nghiên cứu và xác minh quyền dùng trước khi phát hành thương mại. [V3 Mono Large](https://huggingface.co/depth-anything/DA3MONO-LARGE) là phương án đơn hiện tại.
+Gemma 4 E2B là **Vision-to-Text** (chỉ trích xuất JSON cấu trúc và kiểm tra nhất quán, không có bộ giải mã sinh pixel ảnh). Vì vậy V6.5 chia rõ **hai lớp** để xử lý triệt để ca mất cổ và thiếu mặt khuất như ảnh kiểm tra:
+
+- [x] **Sửa giải phẫu cổ–cằm–cổ áo ở góc 90° (`robe.ts`, `separates.ts`).** Đã chốt các vòng cổ `neck` đơn điệu chặt (`neckTop = max(0.06, chin - 0.026)` → `neckBase = max(yokeTop + 0.022, 0.190)`), hạ mép trên `robe_yoke` (`chin + 0.032`), `shoulder_vest_` (`yokeTop + 0.003`) và `collar_` xuống vùng xương đòn để cổ lộ rõ và nối trơn từ cằm xuống cổ áo ở góc 90° (đã kiểm chứng ảnh chụp `v65_verify_studio_side.png`).
+- [x] **Giai đoạn sinh trước đa góc khuất (`POST /api/multiview`, `multiview_regen.py` + `project.ts`).** Khi đầu vào chỉ có 1 ảnh mặt trước, sinh sẵn ảnh góc **Sau 180° (`back`)** (`v6.5-hybrid+gemma-4-e2b-it-vision`, `0` warnings) và **Trái 90° (`left`)**, đồng thời nối `req.back` qua `apiClient.ts` → `library.ts` → `generate.worker.ts` → `project.ts` (`zBack` Z-buffer pass) để chiếu thật chi tiết lưng lên lưới 3D (`v65_verify_studio_back.png`).
+  - Dùng model Multi-View Diffusion cục bộ (**Zero123++** / `diffusers` qua đa GPU nếu đã cài weights) khi có sẵn.
+  - Khi chưa có weights Diffusion, tự động chạy bộ **V6.5 Hybrid Multi-View Offline** (`Gemma 4 Vision` + `BiRefNet` + hồ sơ sườn 90°).
+- [x] **Kết nối Studio tĩnh (`:5199`) ↔ Engine API (`:8787`) & nút sinh đa góc 1 chạm.** Đã chuyển hướng `apiClient.ts` về `http://127.0.0.1:8787` khi chạy trên cổng preview tĩnh (`● Engine API` xanh), thêm `self.skipWaiting()` vào `sw.js` (`offlineBuild.ts`), và thêm nút **Sinh góc Sau & Trái (AI V6.5)** trong `LeftAssetPanel.tsx` tự điền vào 2 ô `Sau` / `Trái`.
+
+## P0 · Chạy V2 Large và V3 Mono Large trên mọi GPU (kiểu Vigil WebEdit)
+
+Áp dụng kiến trúc đa GPU không khóa hãng giống **Vigil WebEdit** (`D:\WebEdit\docs\SPEC-v1-webedit-gpu-ai-client-blueprint.md`, `.agents/rules/RULE-v1-webedit-gpu-vram-performance.md`, `apps/desktop/src-tauri/src/engine.rs`): một bộ mã nguồn tự nhận diện phần cứng tốt nhất trên từng máy (NVIDIA, AMD, Intel Arc/iGPU, Apple Silicon, Qualcomm Adreno) và tự hạ cấp mượt khi thiếu GPU/VRAM.
+
+- [x] **Chuỗi auto-probe backend theo ưu tiên toàn cầu (Zero Vendor Lock-in).** Đã cài đặt trong `gpu_runtime.py` (`CUDA → ROCm → CoreML → DmlExecutionProvider → OpenVINO → CPU`), bật `delegate: 'GPU'` + fallback `'CPU'` cho MediaPipe trình duyệt (`person.js`, `hands.js`, `scan.js`), và chuyển `Gemma 4 Vision` (`local_vision.py`, `gemma_details.py`, `gemma_backview.py`) sang **Vulkan** (`-ngl 99`, bỏ `--no-mmproj-offload`) với `GGML_VK_FORCE_MAX_ALLOCATION_SIZE=268435456` (đạt `23.81s` trên RX 6600M).
+- [x] **Lọc adapter ảo & chọn đúng GPU vật lý.** Đã dùng DXGI `EnumAdapters1` qua `ctypes` bỏ qua `Microsoft Basic Render Driver` và các adapter ảo (`MuMu`, `Parsec`, `Remote`), chọn đúng `deviceId=0` (`AMD Radeon RX 6600M`, `8144 MB` VRAM) — xem [REPORT-v6-vigil-65.md](REPORT-v6-vigil-65.md).
+- [x] **Đóng băng revision & xuất ONNX chuẩn hóa FP32.** Đã tạo `.venv-gpu/`, giữ bản CPU (`desktop_depth.py`), xuất `DA3MONO-LARGE` (`1274.89 MB`) và `DA V2 Large` (`1275.13 MB`) từ revision đóng băng sang ONNX FP32 opset 17 và nối `gpu_runtime` vào `desktop_depth.py`. (Thử FP16 depth còn giữ bước sau.)
+- [x] **Tự benchmark lần đầu & cache cấu hình tối ưu (`runtime_choice.json`).** Đã đo & lưu định tuyến tự động: `GFPGAN 1.4` (`24.04x`), `SRVGG-Deblock 1x FP16` (`20.37x`), `Real-PLKSR 4x FP16` (`18.59x`), `DA V2 Large` (`1.01x`, MAE `0.0019%`) chạy GPU DirectML; `BiRefNet_lite` (`0.24x` trên DML: `28.6s` vs `6.8s` CPU) và `DA3 Mono Large` (`0.95x`, MAE `0.033%`) tự giữ CPU; `vitmatte_s` có guard chống crash native trên DirectML Windows.
+- [ ] **Quản lý vòng đời VRAM & chạy tuần tự nhiều model.** Với DirectML đã đặt `ORT_SEQUENTIAL` và tắt `enable_mem_pattern`; còn lại chạy benchmark 20 lượt liên tiếp và đo tổng thời gian ảnh → GLB đầy đủ có Gemma.
+- [ ] **Tùy chọn chế độ & bản quyền rõ ràng.** Cho phép chọn `auto`, `cpu`, `gpu-single` (`V3 Mono Large` mặc định), hoặc `gpu-dual` trên cùng GPU trên UI cài đặt; giữ tách biệt tùy chọn nghiên cứu cho V2 Large ([CC BY-NC 4.0](https://huggingface.co/depth-anything/Depth-Anything-V2-Large-hf)).
 
 ## P1 · Ghép theo vùng, kiểm trên GLB
 

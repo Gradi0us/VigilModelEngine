@@ -43,7 +43,12 @@ def _find_weight(name: str, fallback: Path | None = None) -> Path | None:
 def _get_sess(path: Path) -> ort.InferenceSession:
     key = str(path.resolve())
     if key not in _SESS_CACHE:
-        _SESS_CACHE[key] = ort.InferenceSession(key, providers=["CPUExecutionProvider"])
+        try:
+            from gpu_runtime import create_onnx_session
+            sess, _ = create_onnx_session(path, preferred="auto")
+            _SESS_CACHE[key] = sess
+        except Exception:
+            _SESS_CACHE[key] = ort.InferenceSession(key, providers=["CPUExecutionProvider"])
     return _SESS_CACHE[key]
 
 

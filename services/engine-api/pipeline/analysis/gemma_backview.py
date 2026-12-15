@@ -170,54 +170,62 @@ def analyze_front_with_gemma4(img_bgr: np.ndarray, out_dir: Path, is_humanoid: b
     meta_out: dict = {}
 
     if cli and model and mmproj:
-        print(f"[5c/6] Analyzing front view with Gemma 4 Vision ({model.name})...", flush=True)
-        cmd = [
-            str(cli),
-            "-m", str(model),
-            "--mmproj", str(mmproj),
-            "--image", str(img_path),
-            "-ngl", "0",
-            "--no-mmproj-offload",
-            "--jinja",
-            "--no-warmup",
-            "-t", "6",
-            "-c", "4096",
-            "-n", "768",
-            "--temp", "0.10",
-            "-sys", "You are a 3D character turnaround analyzer. Output ONLY raw minified JSON with no thinking, no markdown fences, and no extra prose.",
-            "-p", GEMMA_PROMPT,
-        ]
-        env = dict(os.environ)
+        print(f"[5c/6] Analyzing front view with Gemma 4 Vision ({model.name}) on Vulkan GPU...", flush=True)
+        ngl = os.getenv("VIGIL_GEMMA_NGL", "99").strip() or "99"
+        env = dict(os.environ, GGML_VK_FORCE_MAX_ALLOCATION_SIZE="268435456")
         env["PATH"] = f"{cli.parent}{os.pathsep}{env.get('PATH', '')}"
-        try:
-            proc = subprocess.run(
-                cmd,
-                cwd=str(cli.parent),
-                env=env,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=120,
-            )
-            combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
-            parsed = _extract_json_block(combined)
-            if proc.returncode == 0 and parsed is not None:
-                meta_out = _normalize_spec(parsed, is_humanoid)
-                meta_out["generator"] = "gemma-4-e2b-it-vision"
-                meta_out["modelFile"] = model.name
-                meta_out["latencySec"] = round(time.time() - t0, 2)
-                print(
-                    f"  -> Gemma 4 Vision OK ({meta_out['latencySec']}s): hair={meta_out['hair_style']}->{meta_out['hair_length_to']}, "
-                    f"pendant={meta_out['has_chest_pendant_or_necklace']}, tassel={meta_out['tassel_side']}",
-                    flush=True,
+        last_rc = -1
+        parsed = None
+        for ngl_val, extra in ((ngl, []), ("0", ["--no-mmproj-offload"])):
+            cmd = [
+                str(cli),
+                "-m", str(model),
+                "--mmproj", str(mmproj),
+                "--image", str(img_path),
+                "-ngl", ngl_val,
+                *extra,
+                "--jinja",
+                "--no-warmup",
+                "-t", "6",
+                "-c", "4096",
+                "-n", "768",
+                "--temp", "0.10",
+                "-sys", "You are a 3D character turnaround analyzer. Output ONLY raw minified JSON with no thinking, no markdown fences, and no extra prose.",
+                "-p", GEMMA_PROMPT,
+            ]
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(cli.parent),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=120,
                 )
-            else:
-                meta_out = _normalize_spec(None, is_humanoid)
-                meta_out["generator"] = "heuristic-fallback"
-                meta_out["fallbackReason"] = f"rc={proc.returncode} json_parsed={parsed is not None}"
-                print(f"  -> Gemma 4 Vision fallback ({meta_out['fallbackReason']})", flush=True)
-        except Exception as exc:  # noqa: BLE001
+                last_rc = proc.returncode
+                combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
+                parsed = _extract_json_block(combined)
+                if proc.returncode == 0 and parsed is not None:
+                    meta_out = _normalize_spec(parsed, is_humanoid)
+                    meta_out["generator"] = "gemma-4-e2b-it-vision"
+                    meta_out["modelFile"] = model.name
+                    meta_out["latencySec"] = round(time.time() - t0, 2)
+                    meta_out["ngl"] = ngl_val
+                    print(
+                        f"  -> Gemma 4 Vision OK (ngl={ngl_val}, {meta_out['latencySec']}s): hair={meta_out['hair_style']}->{meta_out['hair_length_to']}, "
+                        f"pendant={meta_out['has_chest_pendant_or_necklace']}, tassel={meta_out['tassel_side']}",
+                        flush=True,
+                    )
+                    break
+            except Exception as exc:  # noqa: BLE001
+                print(f"  -> Gemma 4 Vision exception (ngl={ngl_val}): {exc}", flush=True)
+        if not meta_out:
+            meta_out = _normalize_spec(None, is_humanoid)
+            meta_out["generator"] = "heuristic-fallback"
+            meta_out["fallbackReason"] = f"rc={last_rc} json_parsed={parsed is not None}"
+            print(f"  -> Gemma 4 Vision fallback ({meta_out['fallbackReason']})", flush=True)
             meta_out = _normalize_spec(None, is_humanoid)
             meta_out["generator"] = "heuristic-fallback"
             meta_out["fallbackReason"] = f"{type(exc).__name__}: {exc}"

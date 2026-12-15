@@ -6,12 +6,20 @@ self.onmessage = async ({data:{file, box, width, height}}) => {
   let detector, bitmap;
   try {
     const base = new URL('./',self.location.href).href;
-    detector = await FaceLandmarker.createFromOptions(
-      await FilesetResolver.forVisionTasks(base+'runtime'), {
+    const fileset = await FilesetResolver.forVisionTasks(base+'runtime');
+    try {
+      detector = await FaceLandmarker.createFromOptions(fileset, {
+        baseOptions:{modelAssetPath:base+'face_landmarker.task',delegate:'GPU'},
+        runningMode:'IMAGE', numFaces:1, minFaceDetectionConfidence:.42,
+        minFacePresenceConfidence:.52
+      });
+    } catch {
+      detector = await FaceLandmarker.createFromOptions(fileset, {
         baseOptions:{modelAssetPath:base+'face_landmarker.task',delegate:'CPU'},
         runningMode:'IMAGE', numFaces:1, minFaceDetectionConfidence:.42,
         minFacePresenceConfidence:.52
       });
+    }
     bitmap = await createImageBitmap(file);
     const closeUp=!box;
     const scale=closeUp ? 1 : bitmap.height/height;

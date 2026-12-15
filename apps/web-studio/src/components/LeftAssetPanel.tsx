@@ -11,7 +11,7 @@ import {
   type ReferenceSlot,
 } from '../store/studioStore';
 import { formatCount, useTx } from '../lib/i18n';
-import { notifyBridgeActive } from '../lib/apiClient';
+import { generateMultiView, notifyBridgeActive } from '../lib/apiClient';
 
 function SectionHeader({ children }: { children: ReactNode }) {
   return <h3 className="mb-2 text-[11px] font-semibold text-[#9BA3AA]">{children}</h3>;
@@ -127,6 +127,23 @@ export function LeftAssetPanel() {
   const activeModelId = useStudioStore((s) => s.activeModelId);
   const setActiveModel = useStudioStore((s) => s.setActiveModel);
   const removeModel = useStudioStore((s) => s.removeModel);
+  const frontInput = useReferenceInputs((s) => s.inputs.front);
+  const [study,setStudy]=useState<{source:File;back:string;side:string;notes:string[]}>();
+  const [synthBusy, setSynthBusy] = useState(false);
+
+  const onGenerateMultiView = async () => {
+    if (!frontInput || synthBusy) return;
+    setSynthBusy(true);
+    try {
+      const res = await generateMultiView(frontInput.file, true);
+      if(!res.previewOnly)throw Error('Update the local Engine API before generating previews.');
+      setStudy({source:frontInput.file,back:res.backImageDataUrl,side:res.sideImageDataUrl,notes:res.warnings});
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('Không sinh được đa góc — hãy bật Engine API :8787', 'Multi-view failed — ensure Engine API :8787 is running'));
+    } finally {
+      setSynthBusy(false);
+    }
+  };
 
   const activate = (id: string) => {
     setActiveModel(id);
@@ -168,6 +185,24 @@ export function LeftAssetPanel() {
           <SectionHeader>{t('Ảnh tham chiếu', 'Reference Images')}</SectionHeader>
           <Dropzone slot="front" label={t('Mặt trước (chính)', 'Front (main)')} large />
           <PersonCutout />
+          {frontInput && (
+            <button
+              type="button"
+              disabled={synthBusy}
+              onClick={onGenerateMultiView}
+              className="mt-2 w-full rounded-md border border-[#3DC2AE]/40 bg-[#3DC2AE]/10 px-2.5 py-1.5 text-[11px] font-medium text-[#3DC2AE] hover:bg-[#3DC2AE]/20 disabled:opacity-50 transition-colors"
+            >
+              {synthBusy
+                ? t('Đang sinh góc Sau 180° & Trái 90°...', 'Generating Back 180° & Left 90°...')
+                : t('Sinh góc Sau & Trái (AI V6.5)', 'Generate Back & Left Views (V6.5)')}
+            </button>
+          )}
+          {study && study.source===frontInput?.file && <details open className="mt-2 text-xs text-[#ACBEC6]">
+            <summary>{t('Ước lượng dáng · Không chiếu lên lưới','Shape study · Preview only')}</summary>
+            <div className="grid grid-cols-2 gap-1"><img src={study.back} alt="Sau"/><img src={study.side} alt="Ngang"/></div>
+            <p>{t('Ảnh thật bên dưới được giữ nguyên. Họa tiết được dựng trên UV.','Real references below stay unchanged. Patterns are built in UV space.')}</p>
+            {study.notes.slice(0,-1).map((note,i)=><p key={i}>{note}</p>)}
+          </details>}
           <div className="mt-2 grid grid-cols-3 gap-2">
             <Dropzone slot="back" label={t('Sau', 'Back')} />
             <Dropzone slot="left" label={t('Trái', 'Left')} />

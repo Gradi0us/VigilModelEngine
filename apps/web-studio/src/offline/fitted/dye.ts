@@ -1,7 +1,8 @@
 import type {DetailSpec} from '../regalia';
 type Hints=DetailSpec['details'];
-// Within a cylindrical torso chart, validate repetition in two separated
-// strips. Centre closures, neckline and exposed skin are not texture donors.
+// Within a cylindrical torso chart, validate repetition between the two
+// disconnected front strips. Centre closures, neckline and exposed skin are
+// not texture donors. Observed texels are never modified.
 export function recoverDye(rgba:Uint8Array,seen:Uint8Array,w:number,h:number,
   dye:Float32Array,kind:string,hints?:Hints){
   const torso=kind==='jacket_torso';
@@ -42,43 +43,112 @@ export function recoverDye(rgba:Uint8Array,seen:Uint8Array,w:number,h:number,
     }
     dye.set(smoothDye);
   }
-  const result={mode:'robust-dye',period:0,confidence:0.0,locked:true};
+  const result={mode:'robust-dye',period:0,confidence:0.0,locked:true,conflictResolved:false,reason:'initial_robust_dye'};
   if(!torso||hints?.marking!=='repeated'||hints.evidence!=='both'||
     !['floral','geometric','stripe'].includes(hints.motif??'')||
     !['both','horizontal'].includes(hints.repeatAxis??''))return result;
-  // Normalised horizontal autocorrelation. Reject constant swatches and
-  // a single small emblem. Only compare samples from different sides.
   const step=Math.max(1,Math.floor(w/100));
+  const rowStep=Math.max(1,h>>6);
+  const rowLimit=Math.floor(h*.72);
   const light=(i:number)=>(rgba[4*i]+2*rgba[4*i+1]+rgba[4*i+2])*.25;
-  for(let period=Math.ceil(.15*w);period<=.32*w;period++){
+  const leftStrip=(x:number)=>x/w<.5;
+  // Rows are split into a fit set (even sample rows) and a held-out set (odd).
+  const rowsOf=(parity:number)=>{
+    const rows:number[]=[];
+    for(let y=0,n=0;y<rowLimit;y+=rowStep,n++)if((n&1)===parity)rows.push(y);
+    return rows;
+  };
+  const fitRows=rowsOf(0),heldRows=rowsOf(1);
+  // Normalised autocorrelation using only pairs whose two samples come from
+  // different (disconnected) strips: a single emblem cannot match itself.
+  const correlate=(period:number,rows:number[])=>{
     let n=0,x=0,y=0,xx=0,yy=0,xy=0;
-    for(let v=0;v<h*.72;v+=Math.max(1,h>>6))for(let u=Math.ceil(.30*w);u<.46*w;u+=step){
-      const i=v*w+u,j=i+period;
-      if(!allowed(i)||!allowed(j))continue;
-      const a=light(i),b=light(j);
+    for(const v of rows)for(let u=0;u<w;u+=step){
+      const j=u+period;
+      if(j>=w||leftStrip(u)===leftStrip(j))continue;
+      const a0=v*w+u,b0=v*w+j;
+      if(!allowed(a0)||!allowed(b0))continue;
+      const a=light(a0),b=light(b0);
       n++;x+=a;y+=b;xx+=a*a;yy+=b*b;xy+=a*b;
     }
-    if(n<60||Math.min(xx-x*x/n,yy-y*y/n)<n*100)continue;
-    const corr=(xy-x*y/n)/Math.sqrt((xx-x*x/n)*(yy-y*y/n));
+    if(n<60||Math.min(xx-x*x/n,yy-y*y/n)<n*100)return 0;
+    return (xy-x*y/n)/Math.sqrt((xx-x*x/n)*(yy-y*y/n));
+  };
+  for(let period=Math.ceil(.15*w);period<=.32*w;period++){
+    const corr=correlate(period,fitRows);
     if(corr>result.confidence){result.confidence=corr;result.period=period;}
   }
-  // Require agreement across the garment and patch classifications.
-  // Otherwise keep robust dye, even if a buckle creates a strong peak.
-  if(result.confidence<.48||!result.period||!['repeat','striped'].includes(hints.rearFabric??''))return result;
-  result.mode='periodic-uv';
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(result.period<=0||result.confidence<.48){
+    result.reason='no_cross_strip_period';
+    return result;
+  }
+  // Tile with a period that wraps seamlessly around the cylinder.
+  const period=w/Math.max(2,Math.round(w/result.period));
+  // Donor: an observed texel on the same row at the same phase, preferring the
+  // nearest repeat. Excluding a strip forces evidence from the other patch.
+  const donorFor=(x:number,y:number,excludeLeft?:boolean)=>{
+    for(let m=1;m<=Math.ceil(w/period);m++)for(const s of [-1,1]){
+      let d=Math.round(x+s*m*period);
+      d=((d%w)+w)%w;
+      if(excludeLeft!==undefined&&leftStrip(d)===excludeLeft)continue;
+      const i=y*w+d;
+      if(allowed(i))return i;
+    }
+    return -1;
+  };
+  // Genuine held-out check: predict every held-out texel only from the other
+  // strip, and compare against the solid-dye fallback. Count vertical bands
+  // that improve so a single logo region cannot carry the decision.
+  let solidErr=0,periodicErr=0,evalN=0;
+  const bandSolid=[0,0,0,0],bandPeriodic=[0,0,0,0];
+  for(const y of heldRows)for(let x=0;x<w;x+=step){
     const i=y*w+x;
-    if(seen[i])continue;
-    // Use a periodic continuation of the visible textile with a soft
-    // transition into the fallback, preserving the wrap seam.
-    const repeat=Math.max(2,Math.round(w/result.period));
-    const u=(x/w*repeat)%1;
-    const donor=y*w+Math.floor((.31+.145*u)*w);
-    if(!allowed(donor))continue;
-    const fade=Math.min(1,Math.min(u,1-u)*10)*Math.min(1,Math.max(0,(.72-y/h)*15));
+    if(!allowed(i))continue;
+    const donor=donorFor(x,y,leftStrip(x));
+    if(donor<0)continue;
+    const band=Math.min(3,Math.floor(y/rowLimit*4));
     for(let k=0;k<3;k++){
-      const diff=Math.max(-34,Math.min(56,rgba[4*donor+k]-median[k]));
-      rgba[4*i+k]=Math.max(0,Math.min(255,rgba[4*i+k]+fade*.74*diff));
+      const obs=rgba[4*i+k];
+      const s=Math.abs(obs-median[k]),p=Math.abs(obs-rgba[4*donor+k]);
+      solidErr+=s;periodicErr+=p;bandSolid[band]+=s;bandPeriodic[band]+=p;
+    }
+    evalN++;
+  }
+  const bandsWon=bandSolid.filter((s,b)=>s>1e-3&&bandPeriodic[b]<s*.9).length;
+  const heldCorr=correlate(result.period,heldRows);
+  const conflict=hints.rearFabric==='solid';
+  const agrees=['repeat','striped'].includes(hints.rearFabric??'');
+  // A Gemma conflict needs a stronger held-out margin than agreement.
+  const margin=conflict?.6:.85;
+  const passes=evalN>=40&&solidErr>1e-3&&periodicErr<=solidErr*margin&&
+    bandsWon>=2&&heldCorr>=(conflict?.5:.4);
+  if(!passes){
+    result.reason=evalN<40?'insufficient_heldout_samples':
+      bandsWon<2?'rejected_localised_logo':'kept_solid_insufficient_heldout_gain';
+    return result;
+  }
+  if(conflict){
+    result.conflictResolved=true;
+    result.reason='resolved_solid_vs_repeated_via_heldout_check';
+  }else if(agrees){
+    result.reason='gemma_and_heldout_agreed';
+  }else{
+    result.reason='heldout_repeat_without_rear_hint';
+  }
+  result.mode='periodic-uv';
+  for(let y=0;y<h;y++){
+    const fade=Math.min(1,Math.max(0,(.72-y/h)*15));
+    if(fade<=0)continue;
+    for(let x=0;x<w;x++){
+      const i=y*w+x;
+      if(seen[i])continue;
+      const donor=donorFor(x,y);
+      if(donor<0)continue;
+      for(let k=0;k<3;k++){
+        // Conservative negative clamp prevents copying dark crease shadows.
+        const diff=Math.max(-22,Math.min(58,rgba[4*donor+k]-median[k]));
+        rgba[4*i+k]=Math.max(0,Math.min(255,rgba[4*i+k]+fade*.74*diff));
+      }
     }
   }
   return result;

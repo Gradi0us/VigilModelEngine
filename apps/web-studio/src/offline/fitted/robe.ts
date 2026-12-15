@@ -14,19 +14,32 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
   const R=f.shoulder*.732;
   const n=Math.ceil(1.6*detail);
   const x=f.headOffset;
-  tube('body_torso',[[f.chin+.012,.021,.026,x],[.16,.026,.032,x,.006],[.186,R*.82,.043,f.offset,.003],
+  const yokeTop=f.chin+.032;
+  const neckTop=Math.max(.06,f.chin-.026);
+  const neckBase=Math.max(yokeTop+.022,.190);
+  const torsoTop=Math.min(yokeTop+.006,neckBase-.012);
+  tube('body_torso',[[torsoTop,.023,.028,x],[mix(torsoTop,.190,.52),.027,.034,x,.004],[Math.max(neckBase,.190),R*.82,.043,f.offset,.003],
     [.22,R*.97,.055,f.offset],[.277,R*.91,.053,f.offset],
     [B,W*.97,.047,center(B)],[.458,W*1.19,.057,center(.458)]],skin,chest,detail,true);
-  tube('neck',[[f.chin-.023,.021,.022,x],[f.chin,.021,.023,x],[f.chin+.023,.023,.025,x],
-    [.178,.028,.037,f.offset,.007],[.2,.04,.041,f.offset,.004]],skin,(_,y)=>['neck','head',smooth((y-1.5)/.08)]);
+  // Strictly monotonic cervical rings prevent ring inversion on tall hair/topknot rigs
+  // and preserve exposed neck volume above the lowered robe neckline at 90-deg side profiles.
+  const neckEnd=neckBase+.020;
+  tube('neck',[
+    [neckTop,.023,.028,x,-.003],
+    [mix(neckTop,neckEnd,.22),.022,.029,x,-.001],
+    [mix(neckTop,neckEnd,.44),.023,.031,x,.002],
+    [mix(neckTop,neckEnd,.66),.026,.035,mix(x,f.offset,.5),.005],
+    [neckBase,.031,.039,f.offset,.005],
+    [neckEnd,.039,.042,f.offset,.003],
+  ],skin,(_,y)=>['neck','head',smooth((y-1.5)/.08)]);
   if(f.style.trousers){separates(b,image);return depth;}
-  // Continuous yoke from nape to both sleeve heads.
+  // Continuous yoke lowered to collarbone/nape base so neck skin remains naturally visible at 90 deg.
   sheet('robe_yoke',detail*2,12,(u,v)=>{
     const a=(u-.5)*tau, side=Math.abs(Math.sin(a));
     const front=Math.max(0,Math.cos(a));
-    const y=mix(f.chin+.009,.19+.023*side+.014*front,v)+.032*front**5;
-    const rx=mix(.024,R+.005,smooth(v));
-    const rz=mix(.029,.059,smooth(v));
+    const y=mix(yokeTop,.198+.023*side+.014*front,v)+.030*front**5;
+    const rx=mix(.026,R+.005,smooth(v));
+    const rz=mix(.032,.059,smooth(v));
     return [center(y)+rx*Math.sin(a),y,rz*Math.cos(a)];
   },ivory,chest);
   // Separate back panels from the inner tunic. The centre fold sits under the sash.
@@ -63,7 +76,7 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
       const a=(dir(u)-.5)*Math.PI;
       const t=.01+v*.99;
       return [center(.2)+side*mix(.027,f.shoulder-.008-.015*Math.sin(a)**2,Math.sin(t*Math.PI/2)),
-        mix(f.chin+.013,.174,t)+.023*t**5+.052*(1-Math.cos(a))+.0008*Math.sin(10*a)*t,
+        mix(yokeTop+.003,.182,t)+.023*t**5+.052*(1-Math.cos(a))+.0008*Math.sin(10*a)*t,
         -side*(.029+.009*Math.sin(Math.PI*t))*Math.sin(a)];
     },ivory,chest,.0014);
     // Narrow jacket fronts run from the neck over the shoulder to the belt.
@@ -86,10 +99,10 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
       const t=dir(u);
       if(v<=.25){
         const a=v*2*Math.PI;
-        const r=.024+.005*t;
-        return [center(.15)+side*r*Math.sin(a),f.chin+.006+.014*t,-r*Math.cos(a)];
+        const r=.025+.005*t;
+        return [center(.15)+side*r*Math.sin(a),yokeTop-.005+.014*t,-r*Math.cos(a)];
       }
-      const y0=f.chin+.006+.014*t;
+      const y0=yokeTop-.005+.014*t;
       const k=(v-.25)/.75;
       const end=side>0?B-.006:.209;
       const y=mix(y0,end,k);

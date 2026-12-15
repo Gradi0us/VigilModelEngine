@@ -6,14 +6,19 @@ import numpy as np
 
 
 def session():
-    import onnxruntime as ort
-    local=Path(__file__).resolve().parent/'weights'
-    model=Path(os.environ.get('VIGIL_WEIGHTS_DIR',str(local)))/'birefnet_lite.onnx'
+    local = Path(__file__).resolve().parent / 'weights'
+    model = Path(os.environ.get('VIGIL_WEIGHTS_DIR', str(local))) / 'birefnet_lite.onnx'
     if not model.is_file():
         return None
-    options=ort.SessionOptions()
-    options.intra_op_num_threads=min(6,os.cpu_count() or 2)
-    return ort.InferenceSession(str(model),options,providers=['CPUExecutionProvider'])
+    try:
+        from gpu_runtime import create_onnx_session
+        sess, _ = create_onnx_session(model, preferred='auto', cpu_threads=6)
+        return sess
+    except Exception:
+        import onnxruntime as ort
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = min(6, os.cpu_count() or 2)
+        return ort.InferenceSession(str(model), options, providers=['CPUExecutionProvider'])
 
 
 def infer(bgr,net):

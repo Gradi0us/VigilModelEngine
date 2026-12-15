@@ -6,10 +6,18 @@ self.onmessage=async({data:{file,bounds,width,height}})=>{
   let detector,source;
   try{
     const base=new URL('./',self.location.href).href;
-    detector=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'runtime'),{
-      baseOptions:{modelAssetPath:base+'hand_landmarker.task',delegate:'CPU'},
-      runningMode:'IMAGE',numHands:2,minHandDetectionConfidence:.27,minHandPresenceConfidence:.37
-    });
+    const fileset=await FilesetResolver.forVisionTasks(base+'runtime');
+    try{
+      detector=await HandLandmarker.createFromOptions(fileset,{
+        baseOptions:{modelAssetPath:base+'hand_landmarker.task',delegate:'GPU'},
+        runningMode:'IMAGE',numHands:2,minHandDetectionConfidence:.27,minHandPresenceConfidence:.37
+      });
+    }catch{
+      detector=await HandLandmarker.createFromOptions(fileset,{
+        baseOptions:{modelAssetPath:base+'hand_landmarker.task',delegate:'CPU'},
+        runningMode:'IMAGE',numHands:2,minHandDetectionConfidence:.27,minHandPresenceConfidence:.37
+      });
+    }
     source=await createImageBitmap(file);
     const n=448,c=new OffscreenCanvas(n,n),ctx=c.getContext('2d',{willReadFrequently:true});
     const hands={};
