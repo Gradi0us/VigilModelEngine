@@ -13,9 +13,9 @@ export function separates(b:Builder,image:CharacterAnalysis){
   };
   const y=f.belt,r=f.shoulder*.78;
   const w=radiusAt(y,Math.max(f.waist,f.shoulder*.55)+.006)-.006;
-  const neck=Math.max(.08,f.chin+.004);
-  const collarBase=Math.max(neck+.036,.182);
-  tube('jacket_stand_collar',[[neck,.033,.035,f.headOffset],[mix(neck,collarBase,.45),.037,.038,f.headOffset],
+  const neck=Math.max(.08,f.chin+.021);
+  const collarBase=Math.max(neck+.022,.182);
+  tube('jacket_stand_collar',[[neck,.029,.030,f.headOffset,-.005],[mix(neck,collarBase,.45),.037,.038,f.headOffset],
     [collarBase,.05,.048,f.offset]],ivory,chest,detail);
   const torso0=Math.min(neck+.015,collarBase-.008);
   const torso:Section[]=[[torso0,.03,.035,f.headOffset],[mix(torso0,.196,.48),r*.78,.046,f.offset],
@@ -155,10 +155,10 @@ export function separates(b:Builder,image:CharacterAnalysis){
 
 // An open cuff rises over the wrist and continues into a hanging back panel.
 // The forearm and hand remain separate from that panel.
-export function looseSleeve(b:Builder,s:number,side:string,wx:number,wrist:number,weight:Influence){
+export function looseSleeve(b:Builder,s:number,side:string,wx:number,wrist:number,weight:Influence,end=b.f.style.drapeEnd){
   const {f,sheet,ivory,detail}=b;
   const shoulder=f.offset+s*(f.shoulder-.026);
-  const end=f.style.drapeEnd;
+
   const edge=(t:number)=>f.silhouette(t,s,f.shift(t)+s*f.style.reach,.039);
   sheet('sleeve_'+side,detail,24,(u,v)=>{
     const a=tau*(u-.5),puff=smooth(v/.17);

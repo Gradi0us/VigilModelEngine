@@ -1,20 +1,27 @@
 """Audit frozen four-view renders and create a local comparison gallery."""
 from score63 import compare, base, groups, metric
-import json, shutil, statistics, hashlib
+import json, shutil, statistics, hashlib, sys
+
+latest = '--655' in sys.argv
 
 r = base.parent / 'audit65'
-out = r / 'site/rc2'
+out = r / ('site/tripo655' if latest else 'site/rc2')
 out.mkdir(exist_ok=True, parents=True)
 report, chart = {}, {}
 labels = ['Tripo', 'V6.4', 'Gemini', 'V6.5 RC1', 'V6.5 RC2', 'Gemini + ảnh tự sinh']
 html = '<meta charset=utf-8><title>Vigil 6.5</title><style>body{background:#162127;color:white;font:16px system-ui;text-align:center}section{display:flex}div{flex:1}img{width:100%}</style><h1>Vigil Engine · V6.5 RC2</h1>'
+if latest:
+    labels.insert(5,'V6.5.5')
+    html = html.replace('V6.5 RC2','V6.5.5')
 for n in ['player','learner','man','woman']:
     ref = base/'v6.1/compare/posed'/n
     paths = [ref, base/'v6.4/stance'/n, r/'front'/n, r/'fixed'/n, r/'rc2'/n]
+    if latest:
+        paths.append(r/'tlast'/n)
     if n == 'player':
         paths.append(r/'multi'/n)
-    shutil.copy(r/'rc2'/n/'model.glb',out/f'{n}.glb')
-    html += f'<h2>{n.title()} · <a style="color:turquoise" href="{n}.glb" download>Tải GLB RC2</a></h2>'
+    shutil.copy(r/('tlast' if latest else 'rc2')/n/'model.glb',out/f'{n}.glb')
+    html += f'<h2>{n.title()} · <a style="color:turquoise" href="{n}.glb" download>Tải GLB</a></h2>'
     for angle in [0,180,90,270]:
         html += f'<section>'
         for i,p in enumerate(paths):
@@ -30,7 +37,7 @@ for n in ['player','learner','man','woman']:
         scores = [d[k] for k in ['index','surface','iou','color']]
         scores += [d['views'][a]['color'] for a in [0,180]]
         scores.append(metric(groups(ref)[2],groups(p)[2]))
-        if i==4:
+        if i==(5 if latest else 4):
             chart[n]={k:d[k] for k in ['surface','color','iou','index']}
         report.setdefault(labels[i],[]).append(scores)
         print(n,i,[round(float(x)*100,3) for x in scores])
@@ -39,5 +46,5 @@ for k,v in report.items():
 (out/'index.html').write_text(html,encoding='utf8')
 history = base.parents[3]/'docs/benchmarks/tripo4.json'
 data = json.loads(history.read_text())
-data['6.5-R2'] = dict(sorted(chart.items()))
+data['6.5.5' if latest else '6.5-R2'] = dict(sorted(chart.items()))
 history.write_text(json.dumps(data,indent=2)+'\n')

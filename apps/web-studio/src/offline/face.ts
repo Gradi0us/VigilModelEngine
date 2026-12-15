@@ -139,6 +139,16 @@ export function portraitMesh(scan:Scan) {
       points[i].z=THREE.MathUtils.lerp(depth[i],sum/ids.size,.48-detail*(features.has(i)?.34:.12));
     });
   }
+  // The measured face oval meets the skull at the chin tip. Correct both
+  // surfaces before splitting them, keeping every source XY and UV intact.
+  const chin=points[152], lip=points[17];
+  const gain=THREE.MathUtils.clamp(lip.z-chin.z-.003,0,.026);
+  const chinY=chin.y, chinX=chin.x;
+  for(const q of points){
+    const t=THREE.MathUtils.smoothstep(q.y-chinY,0,Math.max(.022,lip.y-chinY));
+    const central=1-THREE.MathUtils.smoothstep(Math.abs(q.x-chinX)/skull,.20,.96);
+    q.z+=central*(gain*(1-t)+.002*Math.sin(t*Math.PI*2)*(1-t));
+  }
   const geometry=new THREE.BufferGeometry().setFromPoints(points);
   geometry.setIndex(triangles);
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));

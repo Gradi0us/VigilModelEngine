@@ -23,15 +23,22 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
     [B,W*.97,.047,center(B)],[.458,W*1.19,.057,center(.458)]],skin,chest,detail,true);
   // Strictly monotonic cervical rings prevent ring inversion on tall hair/topknot rigs
   // and preserve exposed neck volume above the lowered robe neckline at 90-deg side profiles.
+  // Keep the throat behind the jaw. Anchor the intermediate rings
+  // to the chin, independent of the height of the hair and collar.
   const neckEnd=neckBase+.020;
+  const jaw=f.chin;
+  const throat=Math.min(neckBase-.005,jaw+.023);
+  const radius=clamp(f.faceHeight*.30,.019,.026);
   tube('neck',[
-    [neckTop,.023,.028,x,-.003],
-    [mix(neckTop,neckEnd,.22),.022,.029,x,-.001],
-    [mix(neckTop,neckEnd,.44),.023,.031,x,.002],
-    [mix(neckTop,neckEnd,.66),.026,.035,mix(x,f.offset,.5),.005],
-    [neckBase,.031,.039,f.offset,.005],
+    [neckTop,radius,.026,x,-.012],
+    [mix(neckTop,jaw,.72),radius*.95,.024,x,-.011],
+    [jaw,radius*.94,.023,x,-.010],
+    [mix(jaw,throat,.48),radius*.93,.023,x,-.009],
+    [throat,radius,.025,mix(x,f.offset,.32),-.006],
+    [mix(throat,neckBase,.55),.027,.031,mix(x,f.offset,.72),-.003],
+    [neckBase,.031,.039,f.offset,.002],
     [neckEnd,.039,.042,f.offset,.003],
-  ],skin,(_,y)=>['neck','head',smooth((y-1.5)/.08)]);
+  ],skin,(_,y)=>['neck','head',smooth((y-1.5)/.08)],detail,false);
   if(f.style.trousers){separates(b,image);return depth;}
   // Continuous yoke lowered to collarbone/nape base so neck skin remains naturally visible at 90 deg.
   sheet('robe_yoke',detail*2,12,(u,v)=>{
@@ -122,7 +129,11 @@ export function fittedRobe(b:Builder,image:import('../analysis').CharacterAnalys
     const hem=.931-.02*Math.sin(a)**2+.004*Math.sin(11*a);
     const y=mix(B+.003,hem,v);
     const rx=mix(W*.93,H*.992,v)+dr;
-    const rz=mix(.054,.082,v)+dr;
+    // A periodic fan of rear folds starts below the sash. Keep the
+    // front profile fixed and close the UV seam at both ends of the arc.
+    const rear=Math.max(0,-Math.cos(a))**2;
+    const fan=.0045*rear*smooth(v/.35)*Math.sin(12*a+.9*Math.sin(3*v));
+    const rz=mix(.054,.082,v)+dr+fan;
     return [center(y)+rx*Math.sin(a),y,rz*Math.cos(a)];
   },lining,skirt);
   // Asymmetric centre apron and folded diagonal end. This is independent

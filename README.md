@@ -1,5 +1,14 @@
 # Vigil Model Engine
 
+## V6.5.5 · Thử nghiệm góc nghiêng
+
+[Đánh giá và giới hạn](docs/REPORT-v6-vigil-655.md) · [Quy trình Costume4](docs/GUIDE-v1-vigil-costume4.md)
+
+Đã tách đường cằm khỏi cổ ở cả bốn mẫu trang phục. Tripo4 đạt 81,27/100. Bề mặt cải thiện nhưng màu lưng giảm.
+
+![Góc nghiêng](docs/benchmarks/v6.5.5-profile.png)
+![Điểm qua các phiên bản](docs/benchmarks/v6.5.5-scores.png)
+
 ## Vigil Engine · V6.5 RC2
 
 [Kiểm chứng 6.5.1–6.5.4](docs/REPORT-v6-vigil-65-rc2.md) · 81,337/100 trên bốn nhân vật. Bản thử nghiệm desktop. Để bật vá UV cục bộ, chạy `python scripts/install_lama.py` một lần trước khi mở API. Cần Python 3.11+, NumPy và ONNX Runtime.

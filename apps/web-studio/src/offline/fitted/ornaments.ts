@@ -26,7 +26,9 @@ export function fittedOrnaments(b:Builder){
     const label=s>0?'L':'R';
     cord('waist_loop_'+label,[[c-s*w,B-.009,.035],[c-s*w*.65,B-.01,.063],
       [c,B,.076],[c+s*w*.7,B+.009,.064],[c+s*w,B+.014,.034]],.0034,ivory,hips,true);
-    if(d?.hanging==='both'||(d.hanging??'none')===(s===1?'viewer_right':'viewer_left')){
+    // A hanging tie alone does not imply two jade rings. Require
+    // explicit jewellery evidence before placing raised discs.
+    if(d.ornament==='stone'&&(d.hanging==='both'||d.hanging===(s===1?'viewer_right':'viewer_left'))){
       const xt=c+s*w*.865;
       cord('jade_cord_'+label,[[c,B,.08],[xt,B+.022,.068],[xt,B+.049,.081],[xt,B+.104,.082]],.002,dark,tie);
       for(const k of [0,1]){

@@ -73,11 +73,17 @@ try{
  await screen(svg+'</svg>','v'+versions.at(-1)+'-scores');
  if(process.argv.includes('--renders')){
    const root='services/engine-api/workspace/exports/';
-   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F','v6.4/stance','../audit65/fixed','../audit65/rc2'];
+   const dirs=['v6.1/compare/posed','v6.1/compare/old','v6.1/compare/new','v6.2/verified/release','v6.3/F','v6.4/stance','../audit65/fixed','../audit65/rc2','../audit65/tlast'];
    const titles=['Tripo · Tham chiếu',...versions.map(v=>'V'+v)];
    assert.equal(dirs.length,titles.length);
    await p.setViewportSize({width:315*dirs.length,height:1080});
    const panel=(dir,i)=>'<div style="background:#222d32;text-align:center;padding:12px 0 0;font-weight:600">'+titles[i]+[0,180].map(a=>'<img style="width:300px;display:block;margin:auto" src="'+pathToFileURL(root+dir+'/player/'+a+'.png').href+'">').join('')+'</div>';
    await screen('<div style="display:grid;grid-template-columns:repeat('+dirs.length+',1fr);gap:3px">'+dirs.map(panel).join('')+'</div><div style="padding:10px 25px;font-size:16px">Player · iamlukethedev et al. · CC BY 4.0 · Chỉnh tư thế, render và tái dựng · github.com/iamlukethedev/gta-vi-caliber</div>','v'+versions.at(-1)+'-player');
+   await p.setViewportSize({width:1260,height:870});
+   const profiles=[dirs[0],dirs.at(-2),dirs.at(-1)];
+   const profile=(dir,i)=>'<div style="background:#404c50;text-align:center;padding:12px 0">'+
+     ['Tripo · Tham chiếu','V6.5 RC2','V6.5.5'][i]+[90,270].map(a=>
+     '<div style="height:337px;overflow:hidden;position:relative;border-bottom:2px solid #101518"><img style="position:absolute;width:1190px;left:50%;transform:translateX(-50%);top:-90px" src="'+pathToFileURL(root+dir+'/player/'+a+'.png').href+'"></div>').join('')+'</div>';
+   await screen('<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px">'+profiles.map(profile).join('')+'</div><div style="padding:10px 25px;font-size:16px">Player · 90° / 270° · iamlukethedev et al. · CC BY 4.0 · Chỉnh tư thế, render và tái dựng · github.com/iamlukethedev/gta-vi-caliber</div>','v'+versions.at(-1)+'-profile');
  }
 }finally{await browser.close()}

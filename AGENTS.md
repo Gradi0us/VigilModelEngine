@@ -19,3 +19,7 @@
 ## 4. Phát hành từng bản nâng cấp (15/12/2026)
 
 Theo yêu cầu người dùng, mỗi bản nâng cấp đã kiểm thử cần đẩy lên GitHub cùng biểu đồ Vigil Engine, ảnh render đối chiếu cùng góc, checklist từng bước và tổng kết. Cập nhật README, giữ ảnh phiên bản cũ, gắn tag và kiểm tra GitHub Release. Dùng ảnh được phép công bố, giữ ảnh cá nhân và dữ liệu workspace trên máy. Xem docs/PLAN-v6-vigil-63.md mục 3.
+
+## 5. Bộ kiểm thử trang phục riêng
+
+Từ V6.5 RC2, khi đánh giá bản nâng cấp dựng người, chạy thêm cả bốn mẫu Costume4 theo [hướng dẫn](docs/GUIDE-v1-vigil-costume4.md). Giữ dữ liệu người dùng và kết quả của bộ này trên máy.

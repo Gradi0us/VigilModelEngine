@@ -238,10 +238,13 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
     // Estimate low-frequency colour for unseen arcs, independently at each
     // height. Keep the visibility bitset unchanged for inferred pixels.
     const bands=f.style.trousers&&/^(trouser_|jacket_|sleeve_|body_forearm_|body_shin_|bracer_|boot_|waist_sash)/.test(obj.name);
+    // Carry the observed fabric tone around tubular garments without
+    // smearing belt ornaments or skin around the occlusion boundary.
+    const wrap=!backRef&&recover&&!f.style.trousers&&/^(sleeve_[LR]$|robe_inner_skirt|robe_inner_tunic|robe_yoke)/.test(obj.name);
     const dye=new Float32Array(height*3);
     for(let y=0;y<height;y++){
       for(let c=0;c<3;c++)dye[y*3+c]=base[c];
-      if(!bands)continue;
+      if(!bands&&!wrap)continue;
       const values:number[][]=[[],[],[]];
       for(let x=0;x<width;x++){
         const id=y*width+x;
@@ -253,7 +256,8 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         const trim=Math.floor(row.length*.2);
         let sum=0;
         for(let j=trim;j<row.length-trim;j++)sum+=row[j];
-        dye[y*3+c]=.94*sum/(row.length-2*trim)+.06*base[c];
+        const observed=sum/(row.length-2*trim);
+        dye[y*3+c]=wrap?base[c]+.62*clamp(observed-base[c],-48,48):.94*observed+.06*base[c];
       }
     }
     const textile=recover&&cloth&&hints?.rearFabric&&hints.rearFabric!=='unknown';
@@ -318,8 +322,8 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
       const dist=painted[to]=painted[from]+1;
       const r=1-smooth((dist-1)/limit);
       for(let k=0;k<3;k++){
-        const v=rgba[from*4+k],b=inferred(to,k);
-        rgba[to*4+k]=Math.round(v+(b-v)*(1-r)*.21);
+        const v=rgba[from*4+k],b=wrap?rgba[to*4+k]:inferred(to,k);
+        rgba[to*4+k]=Math.round(v+(b-v)*(1-r)*(wrap?1:.21));
       }
       if(dist<limit)queue[end++]=to;
     }
