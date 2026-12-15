@@ -28,3 +28,10 @@ screenshots/
 *.log
 .DS_Store
 Thumbs.db
+
+/apps/web-studio/public/face/runtime/
+# Pinned offline landmark models
+!/apps/web-studio/public/face/hand_landmarker.task
+!/apps/web-studio/public/face/face_landmarker.task
+
+/apps/web-studio/public/mesh-quality.wasm

@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+import type {Builder} from './builder';
+import {rigid} from '../geometry/rig';
+import type {Point} from '../geometry/surfaces';
+
+export function fittedOrnaments(b:Builder){
+  const {f,spec,cord,oval,piece,xyz,h,metal,trim,jade,dark,hips,chest,sheet,ivory}=b;
+  const d=spec?.details;
+  const B=f.belt,c=f.shift(B),x=f.offset,w=f.waist;
+  const tie=rigid('sash_tie');
+  function ring(name:string,p:Point,r:number,anchor=chest){
+    piece(name,new THREE.TorusGeometry(h*r,h*.0026,8,24).translate(...xyz(p)),jade,anchor,false);
+  }
+  if(f.style.trousers||!d)return;
+  if(d.necklace&&d.necklace!=='none'){
+    for(const s of [-1,1]){
+      cord('neck_cord_'+s,[[f.headOffset+s*.024,f.chin+.017,.014],[x+s*.026,.17,.039],
+        [x+s*.015,.197,.063],[x,.226,.07]],.00082,dark,chest);
+    }
+    ring('neck_jade',[x,.232,.071],.007);
+    oval('neck_pearl',[x,.232,.074],[.004,.005,.003],jade,chest,10,false);
+    if(d?.necklace==='drop') oval('neck_drop',[x,.245,.071],[.002,.004,.002],metal,chest,10,false);
+  }
+  if(f.style.sleeve==='flared'||d.belt!=='knotted')return;
+  for(const s of [-1,1]){
+    const label=s>0?'L':'R';
+    cord('waist_loop_'+label,[[c-s*w,B-.009,.035],[c-s*w*.65,B-.01,.063],
+      [c,B,.076],[c+s*w*.7,B+.009,.064],[c+s*w,B+.014,.034]],.0034,ivory,hips,true);
+    if(d?.hanging==='both'||(d.hanging??'none')===(s===1?'viewer_right':'viewer_left')){
+      const xt=c+s*w*.865;
+      cord('jade_cord_'+label,[[c,B,.08],[xt,B+.022,.068],[xt,B+.049,.081],[xt,B+.104,.082]],.002,dark,tie);
+      for(const k of [0,1]){
+        ring(k?'sash_disc_'+label:'sash_top_'+label,[xt+k*.003*s,B+.056+k*.029,.086],.0076,tie);
+      }
+      oval('sash_stone_'+label,[xt,B+.114,.088],[.004,.007,.004],jade,tie,10,false);
+      sheet('sash_ribbon_'+label,5,18,(u,v)=>[xt+.006*v*s+(u-.5)*.014,B+.117+v*.103,.088+.005*Math.sin(5*v)],ivory,tie,.001);
+    }
+  }
+  oval('waist_knot',[c,B,.078],[.009,.006,.005],ivory,hips,10);
+}

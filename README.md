@@ -1,5 +1,25 @@
 # Vigil Model Engine
 
+## Vigil Engine · V6.2
+
+[Đánh giá V6.2 và kế hoạch V6.3](docs/PLAN-v6-vigil-63.md) · [Kết quả từng bước](docs/REPORT-v6-vigil-62.md) · [Phương pháp](docs/REPORT-v6-vigil-tripo.md)
+
+![Vigil Engine — điểm tái dựng V6.0 đến V6.2](docs/benchmarks/v6.2-scores.png)
+
+V6.2 đạt **75,18/100** trên bốn GLB Tripo dùng để phát triển. Điểm tăng 1,75 so với V6.1. Bộ thử đo khả năng tái dựng từ một ảnh chính diện. Chưa có điểm thẩm mỹ độc lập.
+
+![Tripo và ba phiên bản Vigil Engine, cùng góc trước và sau](docs/benchmarks/v6.2-player.png)
+
+Player từ [iamlukethedev và cộng sự](https://github.com/iamlukethedev/gta-vi-caliber/blob/main/docs/ASSETS.md), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Đã chỉnh tư thế, render và tái dựng. Lưng áo vẫn thiếu họa tiết.
+
+Dùng Node 20+, chạy `npm ci` và `npm run dev`. Để tạo lại biểu đồ từ [dữ liệu đo](docs/benchmarks/tripo4.json), chạy `node scripts/version-chart.mjs` với Chrome cài sẵn. Tùy chọn `--renders` cần kho ảnh Blender cục bộ V6.0–V6.2. Để tạo module đo độ giãn tùy chọn, cài Rust với target wasm32-unknown-unknown và chạy `node scripts/build-mesh-quality.mjs`.
+
+### Tài liệu các bản trước
+
+[V5.7 · Tách nền người và trang phục](docs/REPORT-v5-vigil-person-matte.md)
+
+[V5.6 Offline Alpha — cách chạy, dữ liệu Blender, kết quả và giới hạn](docs/PLAN-v5-vigil-universal-engine.md)
+
 Standalone Single-Image-to-3D Character & Prop Engine with researched multi-tier anatomical rigging (110 / 220 / 420 / 539 bones), 12–52 ARKit/FACS morph targets, Three.js PBR studio viewport, and pluggable Local CV+Blender / Cloud GPU (Hunyuan3D 2.1, TRELLIS.2, Tripo v3 API) adapters.
 
 ## Key Capabilities (v4 Pipeline)

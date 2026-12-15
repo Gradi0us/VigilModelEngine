@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+import type {Builder} from './builder';
+
+// Bisect shared edges together, including partial final passes. Preserve skin
+// indices as categories and interpolate only their corresponding weights.
+function refine(mesh:THREE.Mesh,goal:number){
+  const g=mesh.geometry;
+  const attrs=Object.entries(g.attributes).filter(([k])=>k!=='normal'&&k!=='skinIndex'&&k!=='skinWeight');
+  const arrays:Record<string,number[]>={};
+  for(const [key,a] of attrs)arrays[key]=Array.from(a.array);
+  const pos=arrays.position,skin=Array.from(g.attributes.skinIndex.array),wt=Array.from(g.attributes.skinWeight.array);
+  let triangles=Array.from(g.index!.array);
+  const head=mesh.name==='head_face',fabric=/^(robe_|sleeve_|outer_|jacket_|trouser_)/.test(mesh.name);
+  const key=(a:number,b:number)=>Math.min(a,b)*1048576+Math.max(a,b);
+  for(let pass=0;pass<6&&triangles.length/3<goal-1;pass++){
+    const normals=g.attributes.normal;
+    const edges=new Map<number,{a:number;b:number;score:number;uses:number;mid:number}>();
+    for(let i=0;i<triangles.length;i++){
+      const a=triangles[i],b=triangles[i%3===2?i-2:i+1],id=key(a,b),old=edges.get(id);
+      if(old){old.uses++;continue;}
+      const u=new THREE.Vector3().fromBufferAttribute(normals,a),v=new THREE.Vector3().fromBufferAttribute(normals,b);
+      const length=(pos[3*a]-pos[3*b])**2+(pos[3*a+1]-pos[3*b+1])**2+(pos[3*a+2]-pos[3*b+2])**2;
+      edges.set(id,{a,b,score:length*(1+3*(1-u.dot(v))),uses:1,mid:-1});
+    }
+    let left=goal-triangles.length/3;
+    const all=[...edges.values()];
+    if(left<triangles.length)all.sort((a,b)=>b.score-a.score);
+    for(const e of all){
+      if(left<=0)break;
+      if(e.uses>left)continue;
+      left-=e.uses;
+      const {a,b}=e;
+      const mid=e.mid=pos.length/3;
+      for(const [k,attr] of attrs){
+        const n=attr.itemSize,ar=arrays[k];
+        for(let j=0;j<n;j++)ar.push((ar[n*a+j]+ar[n*b+j])*.5);
+      }
+      // Hermite midpoint projected onto the endpoint tangent planes.
+      if(e.uses===2){
+        const na=new THREE.Vector3().fromBufferAttribute(normals,a),nb=new THREE.Vector3().fromBufferAttribute(normals,b);
+        const ab=new THREE.Vector3().fromArray(pos,b*3).sub(new THREE.Vector3().fromArray(pos,a*3));
+        if(na.dot(nb)>.35){
+          const delta=na.multiplyScalar(-na.dot(ab)).addScaledVector(nb,nb.dot(ab)).multiplyScalar(.125);
+          delta.clampLength(0,head?.0015:.0009);
+          if(head){delta.x=0;delta.y=0;}
+          pos[3*mid]+=delta.x;pos[3*mid+1]+=delta.y;pos[3*mid+2]+=delta.z;
+        }
+      }
+      const weights=new Map<number,number>();
+      for(const v of [a,b])for(let k=v*4;k<v*4+4;k++)if(wt[k])weights.set(skin[k],(weights.get(skin[k])??0)+wt[k]);
+      const sorted=[...weights].sort((a,b)=>b[1]-a[1]).slice(0,4);
+      const sum=sorted.reduce((x,y)=>x+y[1],0);
+      for(let k=0;k<4;k++){skin.push(sorted[k]?.[0]??0);wt.push((sorted[k]?.[1]??0)/sum);}
+    }
+    const out:number[]=[];
+    for(let i=0;i<triangles.length;i+=3){
+      let a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+      let x=edges.get(key(a,b))!.mid,y=edges.get(key(b,c))!.mid,z=edges.get(key(c,a))!.mid;
+      if(x<0&&y<0&&z<0){out.push(a,b,c);continue;}
+      if(x>=0&&y>=0&&z>=0){out.push(a,x,z,x,b,y,y,c,z,x,y,z);continue;}
+      for(let r=0;r<2&&(x<0||z>=0);r++){[a,b,c]=[b,c,a];[x,y,z]=[y,z,x];}
+      if(y<0)out.push(a,x,c,x,b,c);
+      else out.push(a,x,c,x,b,y,x,y,c);
+    }
+    triangles=out;
+    g.setIndex(triangles);
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.deleteAttribute('normal');g.computeVertexNormals();
+  }
+  for(const [k,a] of attrs)g.setAttribute(k,new THREE.Float32BufferAttribute(arrays[k],a.itemSize));
+  g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skin,4));
+  g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(wt,4));
+  if(fabric){
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const crease=.00054*Math.sin(172*x+14*y+4*Math.sin(13*y))+.00022*Math.sin(243*x-33*y);
+      p.setZ(i,z+crease*Math.min(1,Math.abs(z)*8));
+    }
+    g.computeVertexNormals();
+  }
+  g.computeBoundingSphere();
+}
+function category(n:string){
+  if(/^body_hand|^nail/.test(n))return 'hands';
+  if(/^head_|^ear|^helix/.test(n))return 'head';
+  if(/^hair_|^temple/.test(n))return 'hair';
+  if(/^body_|^neck$/.test(n))return 'body';
+  if(/^robe_inner/.test(n))return 'inner';
+  if(/^jacket_|^collar_|^robe_trim|^shoulder/.test(n))return 'coat';
+  if(/^sleeve_|^bracer/.test(n))return 'arms';
+  if(/^robe_|^outer_|^trouser/.test(n))return 'lower';
+  if(/^boot_|^sole_/.test(n))return 'feet';
+  if(/^seam_/.test(n))return 'seams';
+  return 'other';
+}
+export function allocate(b:Builder){
+  const request=b.cfg.polyBudget;
+  if(!(request>=300000))return;
+  const budget=Math.min(500000,Math.floor(request));
+  const weights={head:14,hair:12,hands:14,body:9,inner:7,coat:15,arms:8,lower:10,feet:4,other:5,seams:2};
+  const parts=b.group.children.filter((m):m is THREE.Mesh=>m instanceof THREE.Mesh);
+  const count=(m:THREE.Mesh)=>m.geometry.index!.count/3;
+  const groups=Object.entries(weights).map(([name,weight])=>{
+    const list=parts.filter(m=>category(m.name)===name);
+    const base=list.reduce((v,m)=>v+count(m),0);
+    return {list,name,base,add:list.length?Math.max(0,budget*weight/100-base):0};
+  });
+  const extra=budget-groups.reduce((s,g)=>s+g.base,0);
+  const total=groups.reduce((s,g)=>s+g.add,0);
+  const stats:Record<string,number>={};
+  for(const {list,name,add} of groups){
+    const factors=list.map(m=>{
+      const n=m.name;
+      if(n==='head_face')return 10;
+      if(name==='head')return n==='head_rear'?1:.22;
+      if(name==='hands'&&n.startsWith('nail'))return 0;
+      return Math.sqrt(count(m))*Math.sqrt(Math.max(.005,m.geometry.boundingSphere?.radius??.1));
+    });
+    const sum=factors.reduce((a,b)=>a+b,0);
+    for(let i=0;i<list.length;i++){
+      const m=list[i],target=count(m)+Math.floor(extra*add/total*factors[i]/sum);
+      if(target>count(m)+1)refine(m,target);
+    }
+    stats[name]=list.reduce((v,m)=>v+count(m),0);
+  }
+  const deficit=budget-Object.values(stats).reduce((a,b)=>a+b,0);
+  const face=parts.find(m=>m.name==='head_face');
+  if(face&&deficit>0){const old=count(face);refine(face,old+deficit);stats.head+=count(face)-old;}
+  b.group.userData.budget={requested:budget,actual:stats};
+}

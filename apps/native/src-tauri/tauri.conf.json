@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName":"Vigil Model Engine",
+  "version":"0.1.0",
+  "identifier":"studio.vigil.modelengine",
+  "build":{"beforeDevCommand":"npm --prefix ../.. run dev","beforeBuildCommand":"npm --prefix ../.. run build","devUrl":"http://localhost:5190","frontendDist":"../../web-studio/dist"},
+  "app":{"windows":[{"title":"Vigil Model Engine","width":1280,"height":800}],"security":{"csp":null}},
+  "bundle":{"active":true,"icon":["icons/icon.png","icons/icon.ico","icons/icon.icns"],"windows":{"webviewInstallMode":{"type":"offlineInstaller"}}}
+}

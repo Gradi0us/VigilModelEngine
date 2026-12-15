@@ -1,3 +1,6 @@
+import {PersonCutout} from './PersonCutout';
+import { removeOffline } from '../offline/library';
+import { toast } from 'sonner';
 import { useState, type ReactNode } from 'react';
 import { Box, ChevronDown, ChevronLeft, ChevronRight, ImagePlus, Trash2, X } from 'lucide-react';
 import { RIG_TIER_PRESETS } from '@vigil/model-schema';
@@ -164,6 +167,7 @@ export function LeftAssetPanel() {
         <section>
           <SectionHeader>{t('Ảnh tham chiếu', 'Reference Images')}</SectionHeader>
           <Dropzone slot="front" label={t('Mặt trước (chính)', 'Front (main)')} large />
+          <PersonCutout />
           <div className="mt-2 grid grid-cols-3 gap-2">
             <Dropzone slot="back" label={t('Sau', 'Back')} />
             <Dropzone slot="left" label={t('Trái', 'Left')} />
@@ -207,7 +211,9 @@ export function LeftAssetPanel() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              removeModel(m.id);
+                              if (m.backend === 'vigil-offline') {
+                                void removeOffline(m.id).then(()=>removeModel(m.id)).catch(err=>toast.error(String(err)));
+                              } else removeModel(m.id);
                             }}
                             title={t('Xóa', 'Remove')}
                             className="opacity-0 group-hover:opacity-100 text-[#677078] hover:text-[#E0705E]"

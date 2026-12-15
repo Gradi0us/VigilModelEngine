@@ -40,6 +40,19 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
       downloadUrl(model.glbUrl, `${base}.glb`);
       return;
     }
+    if (format==='obj' && model.glbUrl.startsWith('blob:')) {
+      setBusy('obj');
+      try {
+        const [{ GLTFLoader }, { OBJExporter }] = await Promise.all([
+          import('three/addons/loaders/GLTFLoader.js'), import('three/addons/exporters/OBJExporter.js')
+        ]);
+        const asset = await new GLTFLoader().loadAsync(model.glbUrl);
+        asset.scene.updateMatrixWorld(true);
+        downloadBlob(new Blob([new OBJExporter().parse(asset.scene)],{type:'text/plain'}),base+'.obj');
+      } catch (error) { toast.error(String(error)); }
+      finally { setBusy(null); }
+      return;
+    }
     if (model.glbUrl.startsWith('blob:')) {
       toast.error(t('Mô hình nhập cục bộ chưa thể chuyển đổi trên server.', 'Locally imported models cannot be converted server-side.'));
       return;
@@ -134,9 +147,9 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
           </button>
 
           <div className="space-y-1.5">
-            <h3 className="text-[11px] font-semibold text-[#9BA3AA]">{t('Chuyển đổi qua Blender', 'Convert via Blender')}</h3>
+            <h3 className="text-[11px] font-semibold text-[#9BA3AA]">{model.glbUrl.startsWith('blob:') ? t('Xuất cục bộ','Local export') : t('Chuyển đổi qua Blender', 'Convert via Blender')}</h3>
             {(['fbx', 'obj'] as const).map((fmt) => (
-              <button key={fmt} type="button" disabled={!apiOnline || busy !== null} onClick={() => void handleConvert(fmt)} className={rowCls}>
+              <button key={fmt} type="button" disabled={busy !== null || (model.glbUrl.startsWith('blob:') ? fmt !== 'obj' : !apiOnline)} onClick={() => void handleConvert(fmt)} className={rowCls}>
                 {busy === fmt ? (
                   <Loader2 size={15} strokeWidth={1.75} className="animate-spin text-[#9BA3AA]" />
                 ) : (
@@ -147,12 +160,12 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                   <div className="text-[11px] text-[#677078]">
                     {fmt === 'fbx'
                       ? t('Giữ rig + clip cho UE5 / Unity', 'Keeps rig + clips for UE5 / Unity')
-                      : t('Lưới tĩnh + MTL + texture (zip)', 'Static mesh + MTL + textures (zip)')}
+                      : model.glbUrl.startsWith('blob:') ? t('Lưới tĩnh và UV', 'Static mesh and UV') : t('Lưới tĩnh + MTL + texture (zip)', 'Static mesh + MTL + textures (zip)')}
                   </div>
                 </div>
               </button>
             ))}
-            {!apiOnline && <p className="text-[11px] text-[#677078]">{t('Cần Engine API để chuyển đổi.', 'Engine API required for conversion.')}</p>}
+            {!apiOnline && !model.glbUrl.startsWith('blob:') && <p className="text-[11px] text-[#677078]">{t('Cần Engine API để chuyển đổi.', 'Engine API required for conversion.')}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-1.5">

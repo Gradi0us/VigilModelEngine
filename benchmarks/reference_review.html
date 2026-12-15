@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vigil V5.6 · Đối chiếu ảnh gốc</title>
+<style>
+*{box-sizing:border-box}body{background:#161918;color:#f3eee3;font:16px/1.5 system-ui;margin:auto;padding:20px;max-width:1020px}
+h1,h2{font-family:Georgia,serif;font-weight:400;margin:14px 0}a{color:#9be3c7}p{color:#c5cfc9}
+.row{display:flex;gap:8px;justify-content:center;align-items:start}figure{margin:0;flex:1;min-width:0;text-align:center}
+img{width:100%;display:block}figcaption{padding-bottom:8px}.sheet{max-width:300px}
+.stage{position:relative;background:#d4c7c1}.stage img+img{position:absolute;inset:0}
+input{width:100%;accent-color:#82daba}label{display:block;margin:10px auto;max-width:600px;text-align:center}
+button{border:none;border-radius:5px;background:#334740;color:white;padding:10px;margin:4px;cursor:pointer}
+</style>
+<header><a href="Xianxia-V56.glb">Mở tệp GLB</a> · <a href="compare.png">So với V5.5</a> · <a href="qa/geometry.json">Kiểm tra lưới</a></header>
+<h1>Vigil V5.6 · Đối chiếu ảnh gốc</h1>
+<div class="row">
+<figure class="sheet"><figcaption>Ảnh gốc</figcaption><img src="source.jpg"></figure>
+<figure class="sheet"><figcaption>V5.5</figcaption><div class="stage"><img src="previous.png"></div></figure>
+<figure class="sheet"><figcaption>V5.6 · Blender</figcaption><div class="stage"><img src="aligned.png"></div></figure>
+<figure class="sheet"><figcaption>Chồng ảnh</figcaption><div class="stage"><img src="source.jpg"><img id="overlay" style="opacity:.5" src="aligned.png"></div></figure>
+</div>
+<label>Độ đậm của bản dựng trong cột cuối <output id="amount">50%</output>
+<input type="range" min="0" max="100" value="50" oninput="document.getElementById('overlay').style.opacity=this.value/100;document.getElementById('amount').value=this.value+'%'"></label>
+<h2>Khuôn mặt</h2>
+<div class="row"><figure><img src="portrait-0.png"></figure><figure><img src="portrait-45.png"></figure><figure><img src="portrait-90.png"></figure></div>
+<p>Ảnh toàn thân chỉ có vùng mặt 35 × 43 px. GFPGAN ước lượng các chi tiết nhỏ. Góc nghiêng và sau gáy được dựng từ một góc nhìn.</p>
+<h2>Kiểm tra khối và các lớp áo</h2>
+<div id="angles"></div>
+<div class="row"><figure><figcaption>Có vật liệu</figcaption><img id="pbr" src="qa/pbr-0.png"></figure>
+<figure><figcaption>Đất sét</figcaption><img id="clay" src="qa/clay-0.png"></figure>
+<figure><figcaption>Góc 32°</figcaption><img src="three-quarter.png"></figure></div>
+<script>
+for(let a=0;a<360;a+=45){
+  const b=document.createElement('button');
+  b.textContent=a+'°';
+  b.onclick=()=>{for(const m of ['pbr','clay'])document.getElementById(m).src='qa/'+m+'-'+a+'.png'};
+  document.getElementById('angles').appendChild(b);
+}
+</script></html>

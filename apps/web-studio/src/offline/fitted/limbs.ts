@@ -1,0 +1,103 @@
+import {boundary,sampleRing} from './boundary';
+import {armProfile} from './anatomy';
+import {buildHand,type HandScans} from './hands';
+import type {CharacterAnalysis} from '../analysis';
+import {looseSleeve} from './separates';
+import {type Builder,type Section,tau} from './builder';
+import {rigid,blend,type Influence} from '../geometry/rig';
+import {mix,smooth} from './measure';
+
+export function fittedLimbs(b:Builder,a:CharacterAnalysis,scans:HandScans){
+  const {f,tube,ivory,lining,detail,sheet}=b;
+  const loose=f.style.sleeve==='flared';
+  const fitted=f.style.sleeve==='fitted';
+  const wrist=loose||fitted ? .462 : f.belt+.127;
+  const cuffTop=wrist-.077;
+  for(const s of [-1,1]){
+    const suffix=s>0?'L':'R';
+    const arm='upperarm_'+suffix,fore='forearm_'+suffix;
+    const foot=rigid('foot_'+suffix);
+    const weight:Influence=(_,y)=>[fore,arm,smooth((y-1.08)/.19)];
+    const wx=loose?f.shift(wrist)+s*f.style.handX:f.silhouette(wrist-.009,s,f.shift(wrist)+s*f.cuff)-s*.015;
+    const elbowX=fitted?f.silhouette(cuffTop+.012,s,f.shift(wrist)+s*f.elbow,.024)-s*.021:f.silhouette(cuffTop+.022,s,f.shift(cuffTop)+s*f.cuff)-s*.015;
+    const ax=f.offset+s*(f.shoulder-.024);
+    const measured=fitted?armProfile(b,a,s):undefined;
+    if(measured){
+      const joint=(1-measured.elbow)*b.h;
+      const flex:Influence=(_,y)=>[fore,arm,smooth((y-joint+.065)/.13)];
+      const rings=measured.sections;
+      const hint=b.spec?.details.armHem;
+      // A gathered cuff is stronger evidence than a local seam or fold.
+      const gather=s>0?b.spec?.details.rightGather:b.spec?.details.leftGather;
+      const covered=gather==='dense'&&['wrapped','plain'].includes(b.spec?.details.cuffs??'');
+      const hem=covered?undefined:boundary(a,f.axis,.254,measured.wrist-.046,t=>sampleRing(rings,t),hint==='upper'?.28:hint==='elbow'?measured.elbow:undefined);
+      const split=hem?rings.findIndex(r=>r[0]>=hem):rings.length;
+      if(split<rings.length){
+        const [y,r,z,x,d]=rings[split];
+        const rim:Section[]=[[y-.005,r+.003,z+.003,x,d],[y,r+.003,z+.003,x,d],[y,r-.0004,z-.0004,x,d]];
+        tube('sleeve_'+suffix,[...rings.slice(0,split-1),...rim],ivory,flex,detail).userData.measuredArm=true;
+        tube('body_forearm_'+suffix,rings.slice(split-1),b.skin,flex,detail);
+      }else tube('sleeve_'+suffix,rings,ivory,flex,detail).userData.measuredArm=true;
+      buildHand(b,a,scans,s,measured.x,measured.wrist);
+      continue;
+    }
+    if(loose)looseSleeve(b,s,suffix,wx,wrist,weight);
+    else {
+    const gatherHint=s>0?b.spec?.details.rightGather:b.spec?.details.leftGather;
+    const strength=gatherHint==='dense'?1.18:gatherHint==='smooth'?.5:1;
+    const gathers=Array.from({length:29},(_,i)=>{
+      const v=i/28, y=mix(.174,cuffTop+.001,v)+.003*(1-smooth(v/.16));
+      const cap=smooth(v/.14),puff=smooth((v-.55)/.37),gather=smooth((v-.91)/.09);
+      const radius=fitted ? .007+.02*cap-.005*gather : .004+.021*cap+.003*puff-.012*gather;
+      const nominal=mix(ax,elbowX,smooth(v*1.02))-s*.009*(1-cap);
+      const edge=f.silhouette(y,s,nominal+s*radius,.014);
+      const center=mix(nominal,edge-s*radius,.87*cap*(1-gather));
+      return {center,radius,y,cap,gather};
+    });
+    sheet('sleeve_'+suffix,detail+8,28,(u,v)=>{
+      const a=tau*(u-.5);
+      const {center,radius,y,cap,gather}=gathers[Math.round(v*28)];
+      const t=Math.max(0,1-Math.abs(v-.82)*3.5);
+      const folds=.004*Math.sin(42*v+2.4*Math.sin(2*a)+s)+.002*Math.sin(62*v-3*a);
+      const dr=(fitted ? .36 : 1)*(.0025*Math.sin(8*a+5*v)+.0018*Math.sin(11*a-2*v)+strength*t*folds)*(.2+.8*cap);
+      const r=radius+dr*(1-.6*Math.abs(Math.sin(a)));
+      const x=center;
+      return [x+r*Math.sin(a),y+.008*Math.sin(a*3+v*8)*t+.005*Math.cos(a)*cap,
+        .003+.009*v+(r+.012*cap*(1-gather))*Math.cos(a)];
+    },ivory,weight);
+    const bracer=rigid(fore);
+    tube('bracer_'+suffix,[[cuffTop-.008,.018,.021,elbowX,.012],[cuffTop+.008,.018,.021,elbowX,.012],
+      [cuffTop+.042,.014,.016,mix(elbowX,wx,.54),.015],[wrist-.006,.013,.014,wx,.018],
+      [wrist,.015,.016,wx,.019]],ivory,bracer,24);
+    if(!fitted)sheet('wrist_wrap_'+suffix,84,4,(u,v)=>{
+      const a=tau*7*u, r=.0179-.0047*u+.00085*Math.sin(Math.PI*v);
+      return [mix(elbowX,wx,u)+r*Math.sin(a),cuffTop+.066*u+.012*v,.012+.006*u+(r+.002)*Math.cos(a)];
+    },lining,bracer);
+    }
+    if(loose)tube('inner_cuff_'+suffix,[[wrist-.035,.017,.018,wx,.015],[wrist+.006,.014,.014,wx,.022]],ivory,rigid(fore));
+    buildHand(b,a,scans,s,wx,wrist);
+    if(f.style.trousers)continue;
+    const fx=(f.feet-.018)*s;
+    tube('body_leg_'+suffix,[[.47,.029,.036,f.shift(.47)+s*.032],[.69,.028,.029,f.shift(.69)+s*.049],
+      [.853,.027,.025,fx],[.959,.016,.019,fx]],lining,blend('calf_'+suffix,'thigh_'+suffix,.4,.56),16,false);
+    // Cross sections follow a turned foot, with a raised toe.
+    const boot:Section[]=[[b.spec?.details.shoe==='slipper'?.947:b.spec?.details.shoe==='ankleBoot'?.91:.86,.018,.023],[.929,.018,.023],[.954,.018,.024],
+      [.965,.019,.028,0,.003],[.975,.021,.039,0,.012],
+      [.984,.022,.05,0,.023],[.992,.023,.052,0,.024]];
+    const sole:Section[]=[[.991,.023,.052,0,.024],[.995,.023,.052,0,.024],
+      [.999,.021,.049,0,.023],[1,.002,.006,0,.021]];
+    for(const [label,sections] of [['boot_',boot],['sole_',sole]] as const){
+      sheet(label+suffix,28,sections.length-1,(u,v)=>{
+        const [y,rx,rz,,z=0]=sections[Math.round(v*(sections.length-1))];
+        const a=tau*(u-.5),k=smooth((y-.95)/.032);
+        const angle=s*.386*k;
+        const toe=smooth((Math.cos(a)-.18)/.82);
+        const shape=b.spec?.details.toe;
+        const lateral=Math.sin(a)*rx*(1-(shape==='square'?-.16:shape==='pointed'?.43:.13)*toe);
+        const forward=Math.cos(a)*rz+z;
+        return [fx+lateral*Math.cos(angle)+forward*Math.sin(angle),
+          y-.004*k*toe*toe,forward*Math.cos(angle)-lateral*Math.sin(angle)];
+      },label==='boot_'?ivory:lining,foot);
+    }
+  }
+}

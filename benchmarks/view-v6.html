@@ -1,0 +1,30 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Vigil V6.0 · Xem 3D</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse,#374044,#101416 78%);color:#f1f4ee;font:14px system-ui}canvas{display:block;width:100vw;height:100dvh}nav,footer{position:fixed;display:flex;align-items:center;gap:10px;flex-wrap:wrap;left:18px;right:18px}nav{top:16px}footer{bottom:16px;justify-content:center}b{margin-right:auto;letter-spacing:2px;color:#9de3cf}button,a,select,span{font:inherit;background:#171e20;color:inherit;padding:9px 12px;border:1px solid #435155;border-radius:7px;text-decoration:none}button,a,select{cursor:pointer}button:hover,a:hover{color:#9de3cf}#status{position:fixed;top:46%;width:100%;text-align:center;pointer-events:none} @media(max-width:700px){span{display:none}button,a,select{padding:6px}nav,footer{gap:5px;left:5px;right:5px}}
+</style><nav><b>VIGIL / 6.0</b><select id="model"><option value="original">Kiếm khách áo trắng</option><option value="lady">Áo đỏ</option><option value="scholar">Thư sinh</option><option value="traveler">Lữ khách</option></select><a id="download" download>Tải GLB</a></nav>
+<footer><span>Kéo để xoay · Cuộn để thu phóng</span><button id="reset">Toàn thân</button><button id="face">Mặt</button><button id="hand">Tay</button><select id="clip"><option value="">Tư thế gốc</option></select></footer><div id="status">Đang tải mô hình…</div>
+<script type="importmap">{"imports":{"three":"/build/three.module.js"}}</script>
+<script type="module">
+import * as T from 'three';import {OrbitControls} from '/examples/jsm/controls/OrbitControls.js';import {GLTFLoader} from '/examples/jsm/loaders/GLTFLoader.js';
+const $=id=>document.getElementById(id),sel=$('model'),clip=$('clip');
+sel.value=new URLSearchParams(location.search).get('model')||'original';if(!sel.value)sel.value='original';
+sel.onchange=()=>location.search='?model='+sel.value;
+$('download').href='/'+sel.value+'.glb';
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true});document.body.append(renderer.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(31,1,.005,50),controls=new OrbitControls(cam,renderer.domElement);
+scene.add(new T.HemisphereLight(0xfffaf3,0xc6dbeb,1.55));
+for(const [x,y,z,intensity] of [[2,4,4,1.8],[-3,3,-3,2.5]]){const light=new T.DirectionalLight(0xfff4e6,intensity);light.position.set(x,y,z);scene.add(light)}
+let dirty=true,action;controls.addEventListener('change',()=>dirty=true);
+function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();dirty=true}resize();onresize=resize;
+try{
+const g=await new GLTFLoader().loadAsync($('download').href);scene.add(g.scene);scene.updateMatrixWorld();
+function frame(target,d){controls.target.copy(target);cam.position.copy(target).add(new T.Vector3(.11*d,0,d));controls.update();dirty=true}
+$('reset').onclick=()=>frame(new T.Vector3(0,.9,0),Math.max(3.9,3.34*innerHeight/Math.max(200,innerHeight-124),1.55/cam.aspect));
+$('face').onclick=()=>frame(new T.Vector3(0,1.65,0),.76);
+$('hand').onclick=()=>frame(new T.Box3().setFromObject(g.scene.getObjectByName('body_hand_L')).getCenter(new T.Vector3()),.46);
+$('reset').click();const mixer=new T.AnimationMixer(g.scene);
+for(const c of g.animations)clip.add(new Option(({Hand_Grip:'Gập ngón',Walk_Cycle:'Đi bộ',Idle_Breathing:'Thở'})[c.name]||c.name,c.name));
+clip.onchange=()=>{mixer.stopAllAction();action=clip.value?mixer.clipAction(T.AnimationClip.findByName(g.animations,clip.value)).play():null;dirty=true};
+let last=0;renderer.setAnimationLoop(t=>{if(!dirty&&!action)return;if(action)mixer.update(Math.min(.08,(t-last)/1000));last=t;renderer.render(scene,cam);dirty=false;$('status').hidden=true});
+}catch(e){$('status').textContent=e.message}
+</script></html>

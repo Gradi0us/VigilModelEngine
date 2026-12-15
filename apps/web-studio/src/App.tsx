@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { offlineModels } from './offline/library';
 import { Toaster } from 'sonner';
 import { ThreeViewport } from './viewport/ThreeViewport';
 import { useStudioStore } from './store/studioStore';
@@ -51,7 +52,16 @@ function useHealthPolling(): void {
 export function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [panel, setPanel] = useState<'assets' | 'viewport' | 'settings'>('viewport');
+  const lang = useStudioStore(s => s.uiLang);
   useHealthPolling();
+  useEffect(() => {
+    let active = true;
+    offlineModels().then(models => {
+      if (active) models.forEach(useStudioStore.getState().addModel);
+    }).catch(error => console.warn('Offline library unavailable', error));
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -75,7 +85,10 @@ export function App() {
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#0B0D0F] text-[#ECEEEE]">
       <Topbar onOpenSettings={() => setSettingsOpen(true)} onOpenExport={() => setExportOpen(true)} />
-      <div className="flex-1 min-h-0 flex">
+      <nav className="mobile-panels" aria-label="Studio panels">
+        {(['assets','viewport','settings'] as const).map((id,i) => <button key={id} aria-pressed={panel===id} onClick={() => setPanel(id)}>{(lang==='vi'?['Ảnh nguồn','Mô hình','Công cụ']:['References','Model','Tools'])[i]}</button>)}
+      </nav>
+      <div className="studio-panels flex-1 min-h-0 flex" data-panel={panel}>
         <LeftAssetPanel />
         <main className="flex-1 min-w-0 relative bg-[#0B0D0F]">
           <ThreeViewport />

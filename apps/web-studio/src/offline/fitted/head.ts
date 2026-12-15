@@ -1,0 +1,202 @@
+import * as THREE from 'three';
+import {type Builder,tau} from './builder';
+import {mix,smooth,type Portrait} from './measure';
+import type {Point} from '../geometry/surfaces';
+import {rigid} from '../geometry/rig';
+
+export function fittedHead(b:Builder,scan:Portrait){
+  const {f,h,head,hair,skin,metal,oval,piece,tube,sheet,cord,detail}=b;
+  const x=f.headOffset,cy=f.forehead,chin=f.chin;
+  const scale=f.faceHeight/.18;
+  const half=scan.skull*scale;
+  const depth=scale*.088;
+  const transform=new THREE.Matrix4().makeScale(scale*h,scale*h,scale*h);
+  transform.setPosition(x*h,(1-chin-scale*1.5)*h,0);
+  // Deform the forehead, rear seam and hair roots together. Below the
+  // brow the scan and its texture stay fixed.
+  function raise(y:number){
+    return h*f.lift*smooth((f.forehead+.21*f.faceHeight-(1-y/h))/(.21*f.faceHeight));
+  }
+  const face=piece('head_face',scan.geometry.applyMatrix4(transform),scan.material,head,false);
+  face.userData.scan=scan.info;
+  // Preserve the measured UV and outline while sculpting eyelids, lips and nose.
+  const landmarks=face.geometry.attributes.position;
+  for(const [ids,dz] of [
+    [[159,160,158,386,385,387],.00095],[[145,144,153,374,373,380],.00055],
+    [[13,14,82,312,87,317],.00084],[[98,327,2],-.00065],
+    [[1,4],b.spec?.details.bridge==='high'?.001:.00045]
+  ] as const)for(const id of ids)landmarks.setZ(id,landmarks.getZ(id)+dz);
+  // Scale the profile relief by the measured interocular span, leaving XY and UV intact.
+  const span=Math.abs(landmarks.getX(468)-landmarks.getX(469));
+  const relief=Math.min(.003,span*.043);
+  for(const [ids,gain] of [
+    [[6,197,195,5],.45],[[4,1,19],1],[[61,291],-.32],[[152,175,199],.44],
+    [[50,280,101,330],.28],[[33,263,133,362],-.2]
+  ] as const)for(const id of ids)landmarks.setZ(id,landmarks.getZ(id)+relief*gain);
+  face.geometry.computeVertexNormals();
+  for(const [center,key] of [[468,'eyeLeft'],[469,'eyeRight']] as const){
+    if(b.spec?.details[key]==='closed')continue;
+    const v=new THREE.Vector3().fromBufferAttribute(landmarks,center);
+    const r=scale*h*.012;
+    const geo=new THREE.SphereGeometry(r,18,12).translate(v.x,v.y,v.z-r-.001);
+    piece('eye_core_'+key,geo,skin,head,false);
+  }
+  const rear=scan.rear.applyMatrix4(transform);
+  if(f.lift>0){
+    for(const g of [rear,face.geometry]){
+      const p=g.getAttribute('position');
+      for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+raise(p.getY(i)));
+      g.computeVertexNormals();
+    }
+  }
+  rear.deleteAttribute('color');
+  piece('head_rear',rear,skin,head,false);
+  const rim=new THREE.CatmullRomCurve3(scan.hairline.map(q=>{
+    const pt=q.clone().applyMatrix4(transform);
+    pt.y+=raise(pt.y);return pt;
+  }));
+  // Construct one continuous shell. Its lower boundary follows the
+  // forehead samples, passes behind the ears and descends to the nape.
+  const crownY=f.style.bun?Math.max(.013,cy-f.hair*.94):.001;
+  const w=Math.max(f.hair*1.005,half*1.12);
+  const fibers=hair.clone();
+  const hairColor=hair.color.clone().convertLinearToSRGB();
+  const raw=new Uint8Array(1024*128*4);
+  for(let j=0;j<128;j++)for(let i=0;i<1024;i++){
+    const t=j/127, ang=tau*i/1024;
+    const u=ang+.021*Math.sin(8*ang+5*t)+.024*Math.cos(4*ang-2*t);
+    const k=1.035+.16*Math.cos(193*u)+.12*Math.sin(71*u)+.10*Math.sin(18*u)+.08*Math.sin(322*u)+.04*Math.sin(i*173+j*.71);
+    raw.set([255*hairColor.r*k,255*hairColor.g*k,255*hairColor.b*k,255],(j*1024+i)*4);
+  }
+  const map=new THREE.DataTexture(raw,1024,128);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.magFilter=THREE.LinearFilter;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;
+  map.needsUpdate=true;
+  fibers.map=map;
+  fibers.color.set(0xffffff);
+  const locks=(a:number,v:number)=>{
+    const t=a+.028*Math.sin(7*a+5*v)+.05*Math.sin(v*3);
+    return .00085*Math.cos(23*t)+.00037*Math.sin(47*t);
+  };
+  const sideRoot=rim.getPoint(1);
+  const sideZ=sideRoot.z/h;
+  const sideY=1-sideRoot.y/h;
+  const cap=(u:number,v:number):Point=>{
+    const a=(u-.5)*tau;
+    const arc=Math.abs(a);
+    const side=Math.sign(a);
+    const curl=locks(a,v);
+    let bottom:Point;
+    if(arc<=Math.PI/2){
+      const q=rim.getPoint(.5+a/Math.PI);
+      bottom=[q.x/h-x,1-q.y/h-.0006+.0021*Math.cos(7*a)+.0005*Math.sin(26*a),q.z/h+.0012];
+    }else{
+      const t=(arc-Math.PI/2);
+      bottom=[side*half*Math.cos(t),mix(sideY,chin+.02,smooth(t*.93)),sideZ-.036*Math.sin(t)];
+    }
+    const t=(1-v)*Math.PI/2, blend=smooth((1-v)*4.2);
+    const theta=a+.095*Math.sin(6*a)*Math.sin(2*t);
+    const radius=(Math.cos(t)*.993+.007);
+    const dx=mix(bottom[0],w*Math.sin(theta)*(1+.055*Math.sin(2*t)),blend)*radius;
+    const dz=mix(bottom[2]+.008,(depth+.013)*Math.cos(theta),blend)*radius;
+    const y=bottom[1]-(bottom[1]-crownY)*Math.sin(t);
+    return [x+dx+curl*Math.sin(a)*radius,y+curl*Math.sin(2*t),
+      dz-.008+curl*Math.cos(a)*radius-.006*Math.sin(t)];
+  };
+  sheet('hair_scalp',detail*4,23,cap,fibers,head,0,false);
+  // Join the hairline to the same measured front rim, even under grazing light.
+  sheet('hair_root',detail*2,3,(u,v)=>{
+    const q=rim.getPoint(u);
+    const top=cap(.25+u*.5,1);
+    return [mix(top[0],q.x/h,v),
+      mix(top[1],1-q.y/h+.0003,v),
+      mix(top[2],q.z/h-.0006,v)];
+  },hair,head,0,false);
+  // A narrow, uneven edge softens the transition into the forehead.
+  // Use one continuous strip so the silhouette remains stable at small sizes.
+  if(b.cfg.enableHairCards!==false){
+    sheet('hair_fringe',detail*6,3,(u,v)=>{
+      const a=.315+.37*u;
+      const root=cap(a,1);
+      const reach=.0007+.0005*Math.sin(133*u)+.00036*Math.cos(337*u);
+      return [root[0]+.0007*v*Math.sin(18*u),root[1]+reach*v,
+        root[2]+.00026*Math.sin(v*Math.PI)-.00045*v];
+    },fibers,head,0,false);
+  }
+  // The roots bend backwards continuously, leaving a fine edge at the temples.
+  for(const side of [-1,1]){
+    for(let j=0;j<9;j++){
+      const start=.5+side*(.023+.024*j);
+      sheet('hair_lock_'+side+'_'+j,4,14,(u,v)=>{
+        const root=start+side*.034*Math.sin((1-v)*Math.PI)+.008*(u-.5)*Math.sin(v*Math.PI);
+        const pt=cap(root,v);
+        const lift=(.00018+.00035*Math.sin(u*Math.PI))*Math.sin(Math.PI*v);
+        return [pt[0]+side*lift,pt[1]-lift,pt[2]+lift];
+      },hair,head,0,false);
+    }
+  }
+  if(f.style.flowing){
+    const arc=b.spec?.details.locks==='curly'?3:b.spec?.details.locks==='wavy'?2:1;
+    for(let i=-6;i<=6;i++){
+      const offset=i/6;
+      const end=.382+.031*(1-Math.abs(offset))+.018*Math.sin(i*8);
+      const strand=sheet('hair_back_lock_'+i,8,26,(u,v)=>{
+        const t=v*v*(3-2*v),a=tau*u,base=1-.44*t;
+        const wave=.0029*arc*Math.sin(v*10+i*.72)+.009*Math.sin(7*v+.5*i)*v*v;
+        const radius=(.0038+.0008*Math.sin(5*i))*Math.min(1,(1-v)*6);
+        return [x+offset*w*.83*base+wave+t*.008+radius*Math.sin(a),
+          mix(chin-.042,end,v),-.047-.053*smooth(v*1.56)+.009*offset**2+.004*Math.sin(8*v+i*.76)+radius*Math.cos(a)];
+      },fibers,rigid('hair_pony'),0,false);
+      strand.userData.inferred=true;
+    }
+    tube('hair_ponytail',[
+      [cy,w*.64,.014,x,-.031],[chin-.015,w*.83,.018,x,-.038],
+      [chin+.036,w*.91,.019,x,-.046],[.21,w*.79,.017,x,-.062],
+      [.278,w*.71,.014,x,-.079],[.35,w*.46,.012,x+.004,-.086],
+      [.38,w*.26,.008,x+.006,-.091],[.404,.001,.002,x+.009,-.096]
+    ],fibers,rigid('hair_pony'),detail*2,false,(a,v)=>.0012*Math.sin(a*16+v*5)*(1-v));
+  }
+  const isBun=f.style.bun;
+  const accessory=b.spec?.details.headpiece;
+  if(isBun){
+    tube('hair_topknot',[[0,.002,.003,x,-.012],[.004,w*.3,.012,x,-.011],
+      [.012,w*.46,.019,x,-.011],[.025,w*.48,.02,x,-.012],
+      [.039,w*.36,.017,x,-.012]],fibers,head,detail*2,false,(a,v)=>.001*Math.sin(a*8+v)*Math.sin(v*Math.PI));
+    if(accessory&&accessory!=='none'){
+    tube('hair_band',[[.022,w*.51,.022,x,-.011],[.03,w*.53,.023,x,-.012],[.033,w*.5,.022,x,-.012]],metal,head,24);
+    if(accessory==='pin'||accessory==='both'||f.style.pin)cord('hair_pin',[[x-.055,.028,.011],[x,.028,.013],[x+.055,.028,.011]],.0011,metal,head);
+    if(accessory==='crown'||accessory==='both'){
+    for(const s of [-1,1]){
+      cord('crown_arc_'+s,[[x,.011,.015],[x+s*.008,.019,.018],[x+s*.016,.017,.013],[x+s*.018,.027,.013],[x,.027,.019]],.0016,metal,head);
+    }
+    oval('crown_stone',[x,.022,.018],[.004,.005,.003],b.jade,head);
+    }
+    }
+  }
+  for(const s of [-1,1]){
+    const earY=cy+f.faceHeight*.51;
+    oval('ear_'+s,[x+s*half,earY,.001],[.005,.011,.006],skin,head,16,false);
+    const helix:Point[]=[];
+    for(let j=0;j<=10;j++){
+      const a=2*Math.PI*j/11-.8;
+      helix.push([x+s*(half+.004+.001*Math.cos(a)),earY+.009*Math.sin(a),.001+.005*Math.cos(a)]);
+    }
+    cord('helix_'+s,helix,.00115,skin,head);
+    cord('ear_fold_'+s,[[x+s*(half+.004),earY-.006,.003],[x+s*(half+.005),earY,.001],
+      [x+s*(half+.004),earY+.006,.003]],.001,skin,head);
+    if(b.cfg.enableHairCards===false||!f.style.flowing)continue;
+    for(let j=0;j<5;j++){
+      const root=rim.getPoint(s>0?.84+.022*j:.16-.022*j);
+      const r=new THREE.CatmullRomCurve3([new THREE.Vector3(root.x/h,1-root.y/h-.008,root.z/h+.002),
+        new THREE.Vector3(x+s*(half+.001*j),cy+.029,.012+.002*j),
+        new THREE.Vector3(x+s*(half+.001*j),chin-.004,.009+.002*j),
+        new THREE.Vector3(x+s*(w+.002*Math.sin(j)),chin+.018+.005*j,.025+.003*j)]);
+      sheet('temple_lock_'+s+'_'+j,6,15,(u,v):Point=>{
+        const q=r.getPoint(v), width=.0016*(1-v)+.00008;
+        return [q.x+width*Math.cos(tau*u),q.y,q.z+width*Math.sin(tau*u)];
+      },hair,head,0,false);
+    }
+  }
+}

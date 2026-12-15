@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import tempfile
 import json
 import mimetypes
 import os
@@ -46,6 +47,7 @@ for _d in (JOBS_DIR, OUTPUTS_DIR, EXPORTS_DIR, RETOPO_DIR, DELIGHT_DIR):
 
 MAX_BODY_BYTES = 64 * 1024 * 1024
 MAX_LOG_LINES = 400
+GEMMA_LOCK = threading.Lock()
 EXPORT_TIMEOUT_S = 600
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MIME = {
@@ -532,6 +534,10 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
         try:
+            if path == "/api/gemma/review":
+                return self._gemma_details(review=True)
+            if path == "/api/gemma/details":
+                return self._gemma_details()
             if path == "/api/generate":
                 return self._generate(self._read_generate_payload())
             body = self._read_json()
@@ -554,6 +560,29 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
             return self._error(500, f"{type(exc).__name__}: {exc}")
+
+    def _gemma_details(self, review=False):
+        origin = urlparse(self.headers.get("Origin", ""))
+        if origin.hostname not in {"localhost", "127.0.0.1", "::1", "tauri.localhost"}:
+            return self._error(403, "Local Studio only")
+        length = int(self.headers.get("Content-Length") or 0)
+        if not 0 < length <= 24*1024*1024:
+            return self._error(400, "Image must be under 24 MB")
+        if not GEMMA_LOCK.acquire(blocking=False):
+            return self._error(409, "Gemma is already processing another image")
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                image = Path(tmp)/"front.img"
+                image.write_bytes(self.rfile.read(length))
+                result = Path(tmp)/"details.json"
+                script = ENGINE_DIR/"pipeline"/"analysis"/"gemma_details.py"
+                proc = subprocess.run([sys.executable, str(script), str(image), str(result)]+(["--review"] if review else []),
+                                      capture_output=True, timeout=1000)
+                if proc.returncode:
+                    return self._error(503, "Gemma Vision unavailable. Check the image, weights and local Python environment.")
+                return self._json(200,json.loads(result.read_text(encoding="utf8")))
+        finally:
+            GEMMA_LOCK.release()
 
     def _generate(self, body: dict):
         backend = body.get("backend") or "local-blender-cv"

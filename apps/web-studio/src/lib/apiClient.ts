@@ -1,3 +1,4 @@
+import { generateOffline, watchOffline } from '../offline/library';
 import type {
   DelightResponse,
   GenerationConfig,
@@ -71,6 +72,7 @@ export async function fetchHealth(): Promise<HealthResponse> {
 
 export interface GenerateRequest {
   config: GenerationConfig;
+  gemma?:boolean | File;
   front: File;
   back?: File | null;
   left?: File | null;
@@ -79,6 +81,7 @@ export interface GenerateRequest {
 }
 
 export async function startGeneration(req: GenerateRequest): Promise<{ jobId: string }> {
+  if (req.config.backend === 'vigil-offline') return generateOffline(req.front, req.config, req.face, req.gemma);
   const form = new FormData();
   form.append('config', JSON.stringify(req.config));
   form.append('cloud', JSON.stringify(req.cloud));
@@ -97,6 +100,7 @@ export function subscribeJobEvents(
   onEvent: (event: PipelineJobEvent) => void,
   onError: (message: string) => void,
 ): () => void {
+  if (jobId.startsWith('offline-')) return watchOffline(jobId, onEvent);
   const source = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events`);
   source.onmessage = (msg: MessageEvent<string>) => {
     try {
@@ -174,6 +178,7 @@ export function refineModelParts(modelId: string): Promise<{ jobId: string }> {
 
 /** Best-effort: tells the Blender DCC bridge which model is active. Never throws. */
 export async function notifyBridgeActive(model: { modelId: string; glbUrl: string; name: string }): Promise<void> {
+  if (model.glbUrl.startsWith('blob:')) return;
   try {
     await fetchWithTimeout(
       '/api/bridge/active',

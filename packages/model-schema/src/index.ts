@@ -1,4 +1,5 @@
 export type EngineBackendId =
+  | 'vigil-offline'
   | 'local-blender-cv'
   | 'triposg-worker'
   | 'hunyuan3d-2.1'
@@ -28,6 +29,7 @@ export type ShadingMode =
   | 'wireframe'
   | 'uv'
   | 'part-id'
+  | 'provenance'
   | 'weight-heatmap';
 
 export type LightingPresetId = 'studio-neutral' | 'rim-dramatic' | 'warm-daylight' | 'flat-inspection';
@@ -243,6 +245,12 @@ export interface EngineBackendDescriptor {
 
 export const ENGINE_BACKENDS: EngineBackendDescriptor[] = [
   {
+    id: 'vigil-offline', name: 'Vigil V6.2 Offline', badge: 'Alpha',
+    runsLocally: true, minVramGb: 0,
+    descriptionVi: 'Dựng nhân vật cổ trang nhiều lớp ngay trên thiết bị.',
+    descriptionEn: 'Build a layered character directly on this device.',
+  },
+  {
     id: 'local-blender-cv',
     name: 'Vigil Local CV + Blender 5.3',
     badge: '100% Local',
@@ -305,11 +313,21 @@ export interface GenerationConfig {
   canonicalPose?: CanonicalPoseId;
   enabledRegions: RigRegionKey[];
   polyBudget: number;
-  textureResolution: 1024 | 2048 | 4096;
+  textureResolution: 1024 | 2048 | 4096 | 8192;
+  quality?: 'high'|'ultra'|'maximum';
+  gemmaReviewPasses?: 0|1|2|3;
+  detailRecovery?: boolean;
+  generateLODs?: boolean;
+  processingMode?: 'device-only';
   enableClothSim: boolean;
   enableHairCards: boolean;
   preserveFaceLikeness: boolean;
+  personMatte?: boolean;
   enableAutoPartRefine?: boolean;
+  bodyDepth?: number;
+  panelGapMm?: number;
+  hemFlare?: number;
+  seamOpening?: number;
 }
 
 export interface MaterialOverrideState {
@@ -374,7 +392,7 @@ export interface ModelAssetRecord {
   faceImageUrl?: string;
   partCompareImageUrl?: string;
   backend: EngineBackendId;
-  rigTier: RigTierId;
+  rigTier: RigTierId | 'offline-23' | 'offline-53';
   triangles: number;
   vertices: number;
   boneCount: number;

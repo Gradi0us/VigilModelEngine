@@ -20,6 +20,7 @@ const SHADING_MODES: { id: ShadingMode; en: string; vi: string }[] = [
   { id: 'pbr', en: 'PBR', vi: 'PBR' },
   { id: 'albedo', en: 'Albedo', vi: 'Albedo' },
   { id: 'part-id', en: 'Part-ID', vi: 'Phân vùng' },
+  { id:'provenance', en:'Inferred (orange)', vi:'Suy đoán (cam)' },
   { id: 'weight-heatmap', en: 'Weights', vi: 'Weights' },
   { id: 'wireframe', en: 'Wire', vi: 'Lưới' },
   { id: 'clay', en: 'Clay', vi: 'Đất sét' },
@@ -149,6 +150,11 @@ export function ThreeViewport() {
 
     // ---- store subscription (no React re-render path)
     const unsub = useStudioStore.subscribe((state, prev) => {
+      if (state.activeJob !== prev.activeJob) {
+        const job = state.activeJob;
+        engine.generatingOffline = !!job?.jobId.startsWith('offline-') &&
+          (job.status === 'queued' || job.status === 'running');
+      }
       if (state.models !== prev.models || state.activeModelId !== prev.activeModelId) loadActive(state);
       if (state.materialState !== prev.materialState) applyMaterial(state.materialState);
       if (state.cameraPresetTrigger.seq !== prev.cameraPresetTrigger.seq) engine.setCameraPreset(state.cameraPresetTrigger.preset);

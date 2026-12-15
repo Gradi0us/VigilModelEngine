@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import {ViewLOD} from './lod';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
@@ -220,6 +221,7 @@ export class ModelViewportEngine {
   private model: THREE.Object3D | null = null;
   private modelBox = new THREE.Box3();
   private bones: THREE.Bone[] = [];
+  private lod=new ViewLOD();
   private meshList: THREE.Mesh[] = [];
   private entries = new Map<THREE.Mesh, MeshEntry>();
   /** Per-mode generated materials (albedo / roughness / metallic / part-id), disposed on rebuild. */
@@ -294,11 +296,15 @@ export class ModelViewportEngine {
       preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const gl=this.renderer.getContext();
+    const dbg=gl.getExtension('WEBGL_debug_renderer_info');
+    this.softwareGPU=/swiftshader|llvmpipe|software rasterizer|basic render driver/i.test(
+      String(gl.getParameter(dbg?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)));
+    this.renderer.setPixelRatio(this.softwareGPU?.75:Math.min(window.devicePixelRatio,2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !this.softwareGPU;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor(0x0b0d0f, 1);
 
@@ -408,9 +414,17 @@ export class ModelViewportEngine {
     this.camera.updateProjectionMatrix();
   }
 
+  private softwareGPU=false;
+  generatingOffline = false;
+  private previewAt = 0;
   private tick = (): void => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.tick);
+    // Reserve GPU/CPU time for the scanner, especially on software WebGL.
+    if(document.hidden || (this.generatingOffline&&this.softwareGPU))return;
+    const interval=this.generatingOffline?250:this.softwareGPU?160:0;
+    if(performance.now()-this.previewAt<interval)return;
+    this.previewAt = performance.now();
     const dt = Math.min(this.clock.getDelta(), 0.1);
 
     if (this.canonicalPose !== 'rest') this.applyCanonicalPose();
@@ -428,7 +442,7 @@ export class ModelViewportEngine {
 
     if (this.showSkeleton && this.model) this.updateSkeletonOverlay();
 
-    this.renderer.render(this.scene, this.camera);
+    this.lod.draw(this.softwareGPU?7:this.camera.position.distanceTo(this.controls.target),()=>this.renderer.render(this.scene,this.camera));
 
     if (this.activeAction && this.opts.onFrameTime) {
       const dur = this.activeAction.getClip().duration;
@@ -519,6 +533,7 @@ export class ModelViewportEngine {
   // ---------------------------------------------------------------- loading
 
   private clearModel(): void {
+    this.lod.clear();
     if (!this.model) return;
     this.mixer?.stopAllAction();
     if (this.model) this.mixer?.uncacheRoot(this.model);
@@ -643,6 +658,7 @@ export class ModelViewportEngine {
     this.mixer = new THREE.AnimationMixer(root);
     this.applyVisibility();
     this.applyShadingMode(this.shadingMode);
+    if(root.getObjectByName('Vigil_Character')?.userData.autoLOD)this.lod.prepare(this.meshList,triangles);
     this.setCameraPreset('3q', true);
 
     return {
@@ -816,6 +832,18 @@ export class ModelViewportEngine {
       const nextMats = srcs.map((src) => {
         const std = src as THREE.MeshStandardMaterial;
         const side = src.side ?? THREE.FrontSide;
+        if(mode==='provenance'){
+          const mask=mesh.userData.observedUV32;
+          const pixels=new Uint8Array(32*32*4);
+          for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+            const observed=mask?mask[y]&(1<<x):mesh.name==='head_face'&&mesh.userData.scan&&!mesh.userData.scan.mirrored;
+            pixels.set(observed?[62,212,176,255]:[246,156,68,255],4*(32*y+x));
+          }
+          const tex=new THREE.DataTexture(pixels,32,32);
+          tex.colorSpace=THREE.SRGBColorSpace;tex.needsUpdate=true;
+          const m=new THREE.MeshBasicMaterial({map:tex,side,toneMapped:false});
+          m.addEventListener('dispose',()=>tex.dispose());this.derivedMats.push(m);return m;
+        }
         if (mode === 'part-id') {
           const isSelected = this.selectedPartName === entry.name;
           const dimmed = this.selectedPartName !== null && !isSelected;

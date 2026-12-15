@@ -15,3 +15,7 @@
 - Không sửa các repo khác (`D:\AI\Mobile_Indle`, `D:\WebEdit`, `D:\Vivo`).
 - Không commit secret, API key hoặc file build/workspace tạm.
 - Không `git push` khi người dùng chưa yêu cầu.
+
+## 4. Phát hành từng bản nâng cấp (15/12/2026)
+
+Theo yêu cầu người dùng, mỗi bản nâng cấp đã kiểm thử cần đẩy lên GitHub cùng biểu đồ Vigil Engine, ảnh render đối chiếu cùng góc, checklist từng bước và tổng kết. Cập nhật README, giữ ảnh phiên bản cũ, gắn tag và kiểm tra GitHub Release. Dùng ảnh được phép công bố, giữ ảnh cá nhân và dữ liệu workspace trên máy. Xem docs/PLAN-v6-vigil-63.md mục 3.

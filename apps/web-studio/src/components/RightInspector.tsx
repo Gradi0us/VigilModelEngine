@@ -193,7 +193,7 @@ function trackJobEvents(jobId: string, okVi: string, okEn: string): void {
   );
 }
 
-async function runGeneration(): Promise<void> {
+async function runGeneration(gemma?:boolean|File): Promise<void> {
   const inputs = useReferenceInputs.getState().inputs;
   if (!inputs.front) {
     toast.error(tx('Cần ảnh mặt trước', 'A front reference image is required'));
@@ -203,6 +203,7 @@ async function runGeneration(): Promise<void> {
   try {
     const { jobId } = await startGeneration({
       config: { ...store.generationConfig, canonicalPose: store.canonicalPose },
+      gemma,
       front: inputs.front.file,
       back: inputs.back?.file,
       left: inputs.left?.file,
@@ -222,10 +223,13 @@ function GenerateTab() {
   const apiOnline = useStudioStore((s) => s.apiHealth.online);
   const job = useStudioStore((s) => s.activeJob);
   const front = useReferenceInputs((s) => s.inputs.front);
+  const [gemma,setGemma]=useState<boolean|File>(false);
+  const portrait = useReferenceInputs((s) => s.inputs.face);
   const backend = ENGINE_BACKENDS.find((b) => b.id === config.backend);
   const busy = job?.status === 'queued' || job?.status === 'running';
 
-  const hint = !apiOnline
+  const offline = config.backend === 'vigil-offline';
+  const hint = !apiOnline && config.backend !== 'vigil-offline'
     ? t('Engine API ngoại tuyến (cổng 8787).', 'Engine API offline (port 8787).')
     : !front
       ? t('Thêm ảnh mặt trước ở bảng trái.', 'Add a front reference image in the left panel.')
@@ -246,7 +250,9 @@ function GenerateTab() {
               <button
                 key={b.id}
                 type="button"
-                onClick={() => update({ backend: b.id })}
+                onClick={() => update({ backend: b.id,...(b.id==='vigil-offline'&&!offline?
+                  {polyBudget:400000,textureResolution:4096 as const}:b.id!=='vigil-offline'&&offline?
+                  {polyBudget:60000,textureResolution:2048 as const}:{}) })}
                 className={`w-full rounded-md border p-2 text-left transition-colors ${
                   active ? 'border-white/[0.24] bg-[#171B1F]' : 'border-white/[0.08] hover:border-white/[0.16]'
                 }`}
@@ -266,6 +272,28 @@ function GenerateTab() {
       </Section>
       <Section title={t('Cấu hình', 'Configuration')}>
         <div className="space-y-2">
+          {offline && <>
+            <Toggle label="V6.2 · Gemma Vision" checked={!!gemma} onChange={setGemma} />
+            {gemma && <div className="space-y-1 text-[11px] text-[#9BA3AA]">
+              <p>{t('Quét 27 vùng bằng Engine API trên máy hoặc nạp JSON Gemma của ảnh này.', 'Scan 27 regions with the local Engine API or load a Gemma JSON for this photo.')}</p>
+              <input type="file" accept=".json" aria-label="Gemma JSON" className="w-full" onChange={e=>setGemma(e.target.files?.[0]??true)} />
+            </div>}
+            <Slider label={t('Độ sâu thân', 'Torso depth')} min={.85} max={1.3} value={config.bodyDepth ?? 1} step={.025} onChange={bodyDepth=>update({bodyDepth})} format={v=>Math.round(v*100)+'%'} />
+            <Slider label={t('Khoảng hở tà áo', 'Panel clearance')} min={4} max={22} value={config.panelGapMm ?? 10} step={1} onChange={panelGapMm=>update({panelGapMm})} format={v=>v+' mm'} />
+            <Slider label={t('Độ xòe gấu áo', 'Hem flare')} min={.9} max={1.35} value={config.hemFlare ?? 1} step={.025} onChange={hemFlare=>update({hemFlare})} />
+            <Slider label={t('Độ mở vạt trước', 'Front opening')} min={.12} max={.8} value={config.seamOpening ?? .37} step={.01} onChange={seamOpening=>update({seamOpening})} format={v=>Math.round(v*180/Math.PI)+'°'} />
+          </>}
+          {offline && <>
+            <div className="flex gap-1">
+              {([300000,400000,500000] as const).map((value,i)=>
+                <button key={value} className={'flex-1 rounded border px-1 py-2 text-xs '+(value===config.polyBudget?'border-teal-400 text-teal-300':'border-zinc-700')}
+                  onClick={()=>update({polyBudget:value,quality:([ 'high','ultra','maximum'] as const)[i]})}>{value/1000}K</button>)}
+            </div>
+            <Toggle label={t('Bù chi tiết vùng khuất','Recover hidden fabric')} checked={config.detailRecovery!==false} onChange={detailRecovery=>update({detailRecovery})}/>
+            <Toggle label={t('Tự giảm lưới khi xem xa','Automatic preview LOD')} checked={config.generateLODs!==false} onChange={generateLODs=>update({generateLODs})}/>
+            {gemma===true&&<Slider label={t('Vòng kiểm tra Gemma','Gemma review passes')} min={0} max={3} step={1} value={config.gemmaReviewPasses??2} onChange={v=>update({gemmaReviewPasses:v as 0|1|2|3})} format={String}/>}
+          </>}
+          {offline ? <p className="text-xs text-[#9BA3AA]">{t('Khung xương 53 khớp · Đứng, đi và nắm tay', '53 joints · Idle, walk and grip')}</p> : <>
           <label className="block text-[11px] text-[#9BA3AA]">
             {t('Cấp rig', 'Rig tier')}
             <select
@@ -280,14 +308,15 @@ function GenerateTab() {
               ))}
             </select>
           </label>
+          </>}
           <label className="block text-[11px] text-[#9BA3AA]">
             {t('Độ phân giải texture', 'Texture resolution')}
             <select
               className={`${inputCls} mt-1 font-mono-tabular`}
               value={config.textureResolution}
-              onChange={(e) => update({ textureResolution: Number(e.target.value) as 1024 | 2048 | 4096 })}
+              onChange={(e) => update({ textureResolution: Number(e.target.value) as 1024 | 2048 | 4096 | 8192 })}
             >
-              {[1024, 2048, 4096].map((r) => (
+              {(offline?[1024,2048,4096,8192]:[1024,2048,4096]).map((r) => (
                 <option key={r} value={r}>
                   {r} px
                 </option>
@@ -298,30 +327,36 @@ function GenerateTab() {
             label={t('Ngân sách tam giác', 'Triangle budget')}
             value={config.polyBudget}
             min={10000}
-            max={200000}
+            max={offline?500000:200000}
             step={5000}
             onChange={(v) => update({ polyBudget: v })}
             format={formatCount}
           />
-          <Toggle label={t('Mô phỏng vải', 'Cloth simulation')} checked={config.enableClothSim} onChange={(v) => update({ enableClothSim: v })} />
+          {<Toggle label={t('Mô phỏng vải', 'Cloth simulation')} checked={config.enableClothSim} onChange={(v) => update({ enableClothSim: v })} />}
           <Toggle label="Hair cards" checked={config.enableHairCards} onChange={(v) => update({ enableHairCards: v })} />
           <Toggle
             label={t('Giữ nét khuôn mặt', 'Preserve face likeness')}
             checked={config.preserveFaceLikeness}
             onChange={(v) => update({ preserveFaceLikeness: v })}
           />
-          <Toggle
+            {offline && config.preserveFaceLikeness && (
+              <p className="text-[11px] leading-4 text-[#9BA3AA]">
+                {portrait ? t('Ưu tiên quét ảnh cận mặt. Nếu không nhận diện được, dùng ảnh toàn thân.', 'Scan the portrait first, then try the full figure.') :
+                 t('Quét mặt từ ảnh gốc. Có thể thêm ảnh cận chính diện vào ô Mặt để giữ chi tiết mắt và môi.', 'Scanning the original image. Add a close-up in Face for finer eye and lip detail.')}
+              </p>
+            )}
+          {!offline && <Toggle
             label={t('Tự làm nét chi tiết mờ bằng AI', 'Auto AI part sharpening')}
             checked={config.enableAutoPartRefine ?? true}
             onChange={(v) => update({ enableAutoPartRefine: v })}
-          />
+          />}
         </div>
       </Section>
       <div className="p-3">
         <button
           type="button"
-          disabled={busy || !front || !apiOnline}
-          onClick={() => void runGeneration()}
+          disabled={busy || !front || (!apiOnline && config.backend !== 'vigil-offline')}
+          onClick={() => void runGeneration(offline && gemma)}
           className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#3DC2AE] text-[13px] font-semibold text-[#0B0D0F] hover:bg-[#32B09D] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Sparkles size={15} strokeWidth={1.75} />

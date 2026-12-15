@@ -1,0 +1,13 @@
+[package]
+name = "vigil-studio"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[lib]
+name = "vigil_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+[dependencies]
+tauri = { version = "2", features = [] }
+vigil-geometry-core = {path = "../../../packages/geometry-core"}
