@@ -1,5 +1,11 @@
 # Vigil Model Engine
 
+## V6.5.8 · Kiểm tra tám góc và phục hồi lưng áo
+
+[Checklist, phép đo và giới hạn](docs/REPORT-v6-vigil-658.md). Bản thử nghiệm giảm lem màu trên Hắc bào và thêm vân vải vào lưng áo. Tripo4 giảm từ 81,27 xuống 81,19/100 do giảm độ khớp màu chính diện.
+
+![Điểm V6.5.8](docs/benchmarks/v6.5.8-scores.png)
+
 ## V6.5.7 · Kiểm tra suy đoán trang phục
 
 [Checklist và kết quả](docs/REPORT-v6-vigil-657.md). Vigil đối chiếu dự đoán của Gemma trên ảnh gốc và ảnh lật với đường bao và màu cẳng tay. Hắc bào đã có tay ngắn và tay dài riêng. Tripo4 giữ 81,27/100, độ khớp đường bao Costume4 giảm 0,05 điểm phần trăm.

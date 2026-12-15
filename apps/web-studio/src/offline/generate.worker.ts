@@ -8,6 +8,7 @@ import { applyDetailTexture } from './restore';
 import { scanPortrait, portraitMesh } from './face';
 import type { DetailSpec } from './regalia';
 import {scanHands} from './fitted/hands';
+import {auditViews} from './fitted/visibility';
 import {fillSeam} from './fitted/rearFill';
 import {review} from './fitted/review';
 import {fitFromReference} from './fitted';
@@ -141,8 +142,13 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
     }
     if(data.spec?.vigilModel && !group.children.some(n=>n.userData.weave?.depthTexels))
       analysis.warnings.push('Chưa đủ dữ liệu chiều sâu trên vải. Giữ vật liệu gốc.');
+    if(fitted&&data.config.detailRecovery!==false){
+      auditViews(group);
+      if(group.userData.visibilityAudit.hands?.some((h:{disconnected:boolean})=>h.disconnected))
+        analysis.warnings.push('Kiểm tra các phần rời của bàn tay ở tư thế nghỉ.');
+    }
     if(!fitted) addTextiles(group, analysis, data.spec);
-    group.userData.vigil = { matte:isolated?.method, gemma:data.spec ? {...data.spec,regionAtlas:data.spec.regionAtlas?{
+    group.userData.vigil = { matte:isolated?.method, gemma:data.spec ? {...data.spec,clothParse:data.spec.clothParse?{...data.spec.clothParse,classes:undefined}:undefined,regionAtlas:data.spec.regionAtlas?{
       width:data.spec.regionAtlas.width,height:data.spec.regionAtlas.height,
       regions:Object.fromEntries(Object.entries(data.spec.regionAtlas.regions??{}).map(([name,{material,depth,confidence,source,box}])=>[name,{material,depth,confidence,source,box}]))
     }:undefined,clothField:undefined,portrait:undefined,matte:undefined} : undefined, face:portrait?.info, profile: analysis.profileFit, proportions: analysis.proportions, sourceBounds: analysis.bounds, warnings: analysis.warnings };
@@ -168,7 +174,7 @@ self.onmessage = async ({ data }: MessageEvent<{ file: File; config: GenerationC
     progress(0.78, 'V6.5 · Xuất GLB');
     const binary = await new GLTFExporter().parseAsync(group, { binary: true, animations: group.animations });
     if (!(binary instanceof ArrayBuffer)) throw new Error('GLB export failed');
-    self.postMessage({ binary, hasGemma:!!data.spec, triangles, vertices, boneCount, morphCount, clips: group.animations.map(a => a.name), warnings: analysis.warnings, partEvidence }, { transfer: [binary] });
+    self.postMessage({ binary, visibilityAudit:group.userData.visibilityAudit, hasGemma:!!data.spec, triangles, vertices, boneCount, morphCount, clips: group.animations.map(a => a.name), warnings: analysis.warnings, partEvidence }, { transfer: [binary] });
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : String(error) });
   }

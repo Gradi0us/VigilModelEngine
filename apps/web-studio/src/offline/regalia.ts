@@ -4,6 +4,7 @@ import {blend, rigid, type characterRig} from './geometry/rig';
 
 import type {DetailTexture} from './restore';
 export interface DetailSpec {
+  clothParse?:{classes:string;width:number;height:number;model:string;counts:number[]};
   clothField?:{box:number[];width:number;height:number;data:string;relief?:string;stance?:number};
   garmentGraph?:{
     version:number;

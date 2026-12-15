@@ -53,7 +53,7 @@ try{
     const raw=fs.readFileSync(fileOut);
     const nodes=JSON.parse(raw.subarray(20,20+raw.readUInt32LE(12)).toString()).nodes;
     const stats=nodes.find(n=>n.extras?.fit)?.extras;
-    const info={relief:nodes.find(n=>n.name==='head_face')?.extras?.relief,seconds:(performance.now()-start)/1000,completion:nodes.filter(n=>n.extras?.completion).map(n=>[n.name,n.extras.completion]),grip:stats?.grip,budget:stats?.budget,review:stats?.review,hands:nodes.filter(n=>n.extras?.handFit).map(n=>n.extras.handFit),matte:nodes.find(n=>n.extras?.vigil)?.extras.vigil.matte,parts:nodes.filter(n=>n.mesh!==undefined).map(n=>n.name),...result.meta,worker,digest,scan:nodes.find(n=>n.name==='head_face')?.extras?.scan,
+    const info={materialGuard:nodes.filter(n=>n.extras?.materialGuard).map(n=>[n.name,n.extras.materialGuard.rejected]),relief:nodes.find(n=>n.name==='head_face')?.extras?.relief,seconds:(performance.now()-start)/1000,completion:nodes.filter(n=>n.extras?.completion).map(n=>[n.name,n.extras.completion]),grip:stats?.grip,budget:stats?.budget,review:stats?.review,hands:nodes.filter(n=>n.extras?.handFit).map(n=>n.extras.handFit),matte:nodes.find(n=>n.extras?.vigil)?.extras.vigil.matte,parts:nodes.filter(n=>n.mesh!==undefined).map(n=>n.name),...result.meta,worker,digest,scan:nodes.find(n=>n.name==='head_face')?.extras?.scan,
       fit:nodes.find(n=>n.extras?.fit)?.extras.fit,skirt:nodes.some(n=>n.name==='robe_inner_skirt')};
 
     fs.writeFileSync(path.join(dir,'meta.json'),JSON.stringify(info,null,2));

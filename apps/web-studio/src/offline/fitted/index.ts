@@ -71,7 +71,7 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   tailor(b);
   b.finish();
   for(const m of b.group.children)if(m instanceof THREE.Mesh)m.userData.layer=materialLayer(m.name);
-  project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details,spec?.clothField,backRef);
+  project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details,spec?.clothField,backRef,spec?.clothParse);
   b.group.userData.autoLOD=cfg.generateLODs!==false;
   allocate(b);
   displaceCloth(b.group,a,f,spec?.clothField);
@@ -93,6 +93,6 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
     }
   }
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.5.7',usedBackRef:!!backRef,measurements,gapRows};
+  b.group.userData.fit={version:'6.5.8',usedBackRef:!!backRef,measurements,gapRows};
   return b.group;
 }

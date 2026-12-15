@@ -559,11 +559,14 @@ class VigilEngineHandler(BaseHTTPRequestHandler):
                     return self._error(403, "Local Studio only")
                 if self.headers.get("Content-Length") != str(512*512*4):
                     return self._error(400, "Expected 512 square RGBA")
+                # Consume the fixed-size upload before rejecting a busy request.
+                # Otherwise a keep-alive connection parses leftover bytes as HTTP.
+                raw = self.rfile.read(512*512*4)
                 if not GEMMA_LOCK.acquire(blocking=False):
                     return self._error(409, "Model busy")
                 try:
                     from pipeline.analysis.rear_fill import repair
-                    rgb = repair(self.rfile.read(512*512*4))
+                    rgb = repair(raw)
                 except Exception:
                     return self._error(503, "Local LaMa unavailable")
                 finally:

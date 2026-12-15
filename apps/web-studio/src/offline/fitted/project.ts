@@ -1,3 +1,4 @@
+import {owners,blocked,swatch,textureBack} from './semantic';
 import {floralPrint} from './motif';
 import {recoverDye} from './dye';
 import * as THREE from 'three';
@@ -78,9 +79,11 @@ export interface BackReference {
   axis: number;
 }
 
-export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:number,recover:boolean,hints?:import('../regalia').DetailSpec['details'],field?:Field,backRef?:BackReference){
+export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:number,recover:boolean,hints?:import('../regalia').DetailSpec['details'],field?:Field,backRef?:BackReference,parse?:import('../regalia').DetailSpec['clothParse']){
   const sample=decoder(field);
   const {image,mask,bounds}=a, {width:w,height:h,data}=image;
+  const owner=recover?owners(parse,w,h):undefined;
+  const patch=owner&&!backRef?swatch(a,owner):undefined;
   const z=new Float32Array(w*h).fill(-999);
   const meshes=group.children.filter((obj):obj is THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>=>obj instanceof THREE.Mesh);
   const parts=new Set(meshes.map(m=>m.name));
@@ -136,7 +139,15 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
     const depth=cloth&&sample&&!/^(trouser_|sleeve_)/.test(obj.name)?new Int8Array(width*height):undefined;
     const print=recover&&!backRef&&obj.name==='jacket_torso'?floralPrint(a,f,hints):undefined;
     const rearT=print?new Float32Array(width*height):undefined;
-    let covered=0;
+    let covered=0,rejected=0;
+    // Semantic protection only on meshes known to be fabric. A continuous
+    // sleeve_[LR] without a separate body_forearm_* carries painted skin
+    // (short sleeves, Tripo meshes), so blocking it would erase real arms.
+    const sleeveMesh=/^sleeve_[LR]$/.test(obj.name);
+    const sleeveFabric=obj.name.startsWith('sleeve_drape_')||
+      (sleeveMesh&&(parts.has('body_forearm_'+obj.name.slice(-1))||
+        !f.style.trousers));
+    const protect=cloth&&(sleeveFabric||/^(outer_robe_panel_|robe_|jacket_|shoulder_)/.test(obj.name));
     for(let i=0;i<idx.count;i+=g.userData.exterior?6:3){
       if(g.userData.exterior&&i>=6*g.userData.exterior)break;
       const l=idx.getX(i),m=idx.getX(i+1),r=idx.getX(i+2);
@@ -150,6 +161,9 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
         if(!mask[j]||dz>.009||dz<-.029)return;
         const relX=(x+.5-f.axis)/bounds.h-f.shift((y+.5-bounds.y)/bounds.h);
         const relY=(y+.5-bounds.y)/bounds.h;
+        if(protect&&owner&&relY>.15&&relY<.68&&blocked(owner,x,y,w)){
+          rejected++;return;
+        }
         // Remove relief already represented by separate gems and cords.
         const side=relX>0?1:-1;
         if(cloth && parts.has('neck_jade')){
@@ -344,6 +358,11 @@ export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:n
     if(print&&rearT){
       const transfer=print(rgba,painted,width,rearT);
       if(transfer)obj.userData.completion={...transfer,evidence:hints?.evidence};
+    }
+    if(rejected)obj.userData.materialGuard={rejected};
+    if(patch&&parts.has('robe_apron')&&/^(jacket_back_[LR]|jacket_torso|jacket_tail)$/.test(obj.name)){
+      const texels=textureBack(patch,rgba,painted,width,height,!obj.name.startsWith('jacket_back_'));
+      if(texels)obj.userData.completion={...obj.userData.completion,estimated:true,textureSource:'upper-cloth',texels};
     }
     const map=new THREE.DataTexture(rgba,width,height);
     map.colorSpace=THREE.SRGBColorSpace;

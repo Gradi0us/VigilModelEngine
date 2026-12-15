@@ -2,13 +2,14 @@
 from score63 import compare, base, groups, metric
 import json, shutil, statistics, hashlib, sys
 
-reasoning = '--657' in sys.argv
+semantic = '--658' in sys.argv
+reasoning = semantic or '--657' in sys.argv
 layers = reasoning or '--656' in sys.argv
 latest = layers or '--655' in sys.argv
-version = '6.5.7' if reasoning else '6.5.6' if layers else '6.5.5' if latest else '6.5-R2'
+version = '6.5.8' if semantic else '6.5.7' if reasoning else '6.5.6' if layers else '6.5.5' if latest else '6.5-R2'
 
 r = base.parent / 'audit65'
-out = r / ('site/tripo657' if reasoning else 'site/tripo656' if layers else 'site/tripo655' if latest else 'site/rc2')
+out = r / ('site/tripo658' if semantic else 'site/tripo657' if reasoning else 'site/tripo656' if layers else 'site/tripo655' if latest else 'site/rc2')
 out.mkdir(exist_ok=True, parents=True)
 report, chart = {}, {}
 labels = ['Tripo', 'V6.4', 'Gemini', 'V6.5 RC1', 'V6.5 RC2', 'Gemini + ảnh tự sinh']
@@ -17,6 +18,7 @@ if latest:
     labels.insert(5,'V6.5.5')
     if layers: labels.insert(6,'V6.5.6')
     if reasoning: labels.insert(7,'V6.5.7')
+    if semantic: labels.insert(8,'V6.5.8')
     html = html.replace('V6.5 RC2','V'+version)
 for n in ['player','learner','man','woman']:
     ref = base/'v6.1/compare/posed'/n
@@ -27,6 +29,8 @@ for n in ['player','learner','man','woman']:
         paths.append(r/'t656'/n)
     if reasoning:
         paths.append(r/'t657'/n)
+    if semantic:
+        paths.append(r/'t658'/n)
     current = len(paths)-1
     if n == 'player':
         paths.append(r/'multi'/n)

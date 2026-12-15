@@ -131,6 +131,7 @@ def build(image, cached=None):
     info = result["vigilModel"] = dict(models=used, cached=bool(cached), applied=False)
     result.pop("regionAtlas", None)
     result.pop("clothField", None)
+    frame = None
     try:
         frame = cv2.imdecode(np.frombuffer(image.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
         if max(frame.shape[:2]) > 1536:
@@ -141,6 +142,9 @@ def build(image, cached=None):
     except Exception as exc:
         info["skip"] = type(exc).__name__
         print("Using base profile:", exc, flush=True)
+    from cloth_parse import attach
+    if frame is not None:
+        attach(result, frame)
     from garment_graph import build_graph
     result["garmentGraph"] = build_graph(result)
     return result
