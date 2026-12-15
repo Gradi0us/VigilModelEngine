@@ -18,7 +18,7 @@ import {fittedHead} from './head';
 import {fittedRobe} from './robe';
 import {fittedLimbs} from './limbs';
 import {fittedOrnaments} from './ornaments';
-import {project} from './project';
+import {project,displaceCloth} from './project';
 
 export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portrait:Portrait|undefined,spec?:DetailSpec,hands:HandScans={}){
   a={...a,bounds:{...a.bounds}};
@@ -55,10 +55,11 @@ export function fitFromReference(a:CharacterAnalysis,cfg:GenerationConfig,portra
   project(b.group,a,f,cfg.textureResolution??4096,cfg.detailRecovery!==false,spec?.details,spec?.clothField);
   b.group.userData.autoLOD=cfg.generateLODs!==false;
   allocate(b);
+  displaceCloth(b.group,a,f,spec?.clothField);
   validateGrip(b.group);
   if(b.group.userData.grip?.passed===false)
     a.warnings.push('Tư thế gập ngón vượt ngưỡng biến dạng. Kiểm tra clip Hand_Grip trước khi dùng.');
   const {shift:_,silhouette:__,...measurements}=f;
-  b.group.userData.fit={version:'6.3',measurements,gapRows};
+  b.group.userData.fit={version:b.group.userData.depthTrial?'6.4-depth-preview':'6.3',measurements,gapRows};
   return b.group;
 }

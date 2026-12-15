@@ -35,6 +35,41 @@ function decoder(field:Field){
   };
 }
 
+// Apply one smooth, signed offset to the stacked front panels after UV baking.
+// Depth from a single view cannot determine metric relief, so cap it at 2.7 mm.
+export function displaceCloth(group:THREE.Group,a:CharacterAnalysis,f:Fit,field:Field){
+  if(!field?.relief)return;
+  const sample=decoder({...field,data:field.relief});
+  if(!sample)return;
+  const {width,height}=a.image;
+  let count=0,peak=0;
+  for(const obj of group.children){
+    if(!(obj instanceof THREE.Mesh)||!/^(robe_|outer_robe|jacket_|collar_|seam_|waist_sash|sash_binding|shoulder_vest)/.test(obj.name))continue;
+    const p=obj.geometry.getAttribute('position');
+    let changed=false;
+    for(let i=0;i<p.count;i++){
+      const z=p.getZ(i);
+      if(z<=0)continue;
+      const x=(f.axis+a.bounds.h*p.getX(i)/f.bodyHeight)/width;
+      const y=(a.bounds.y+a.bounds.h*(1-p.getY(i)/f.bodyHeight))/height;
+      const dx=field.box[2]/field.width,dy=field.box[3]/field.height;
+      const value=(4*sample(x,y)+sample(x-dx,y)+sample(x+dx,y)+sample(x,y-dy)+sample(x,y+dy))/8;
+      const shift=.00015*value*smooth(z/.065);
+      if(!shift)continue;
+      p.setZ(i,z+shift);
+      peak=Math.max(peak,Math.abs(shift));
+      count++;
+      changed=true;
+    }
+    if(changed){
+      obj.geometry.computeVertexNormals();
+      obj.geometry.computeBoundingBox();
+      obj.geometry.computeBoundingSphere();
+    }
+  }
+  if(count)group.userData.depthTrial={vertices:count,peakMm:peak*1000,estimated:true};
+}
+
 export function project(group:THREE.Group,a:CharacterAnalysis,f:Fit,resolution:number,recover:boolean,hints?:import('../regalia').DetailSpec['details'],field?:Field){
   const sample=decoder(field);
   const {image,mask,bounds}=a, {width:w,height:h,data}=image;

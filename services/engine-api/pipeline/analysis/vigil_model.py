@@ -46,8 +46,18 @@ def garment(image, used):
     x, y, width, height = cv2.boundingRect(gate)
     if min(width, height) < 16:
         raise ValueError("small torso")
-    with tempfile.TemporaryDirectory() as temp:
-        depth, _ = cv.estimate_dual_depth(image, Path(temp), offline=True, used=used)
+    mode = os.getenv("VIGIL_DEPTH", "v3")
+    depth = None
+    if mode in {"dual", "v2", "v3"}:
+        from desktop_depth import estimate
+        try:
+            depth = estimate(image, mask, used, mode)
+        except RuntimeError:
+            print("Large depth unavailable, using original pipeline", flush=True)
+    large = depth is not None
+    if not large:
+        with tempfile.TemporaryDirectory() as temp:
+            depth, _ = cv.estimate_dual_depth(image, Path(temp), offline=True, used=used)
     if not np.isfinite(depth).all():
         raise ValueError("invalid depth")
     # Band-pass the relative depth. Reject large steps at occlusions.
@@ -70,8 +80,16 @@ def garment(image, used):
     signal = np.rint(np.clip(420*folds + .65*detail, -18, 18)*strength).astype(np.int8)
     if not signal.any():
         raise ValueError("flat reference")
-    return dict(box=[x/w, y/h, width/w, height/h], width=width, height=height,
-                data=base64.b64encode(signal.tobytes()).decode("ascii"))
+    result = dict(box=[x/w, y/h, width/w, height/h], width=width, height=height,
+                  data=base64.b64encode(signal.tobytes()).decode("ascii"))
+    if large:
+        # Low-frequency displacement, independent from SR texture and shadows.
+        radius = max(1., height/75)
+        relief = cv2.GaussianBlur(folds*strength, (0,0), radius)
+        relief *= np.clip(fade / max(3, width*.08), 0, 1)
+        delta = np.rint(np.clip(520*relief, -18, 18)).astype(np.int8)
+        result["relief"] = base64.b64encode(delta.tobytes()).decode("ascii")
+    return result
 
 
 def build(image, cached=None):

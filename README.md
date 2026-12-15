@@ -1,5 +1,9 @@
 # Vigil Model Engine
 
+[V6.4 · Thử nghiệm độ sâu desktop](docs/REPORT-v6-vigil-depth64.md) · DA3 Mono Large giảm 22% sai số độ sâu đầu vào trên 7 mẫu. Điểm GLB Player tăng 0,02.
+
+![Vigil Engine · Độ sâu](docs/benchmarks/depth64.png)
+
 [Thử nghiệm Vigil Model · Desktop HQ](docs/GUIDE-v1-vigil-model.md) · Dựng offline, ưu tiên chất lượng desktop.
 
 ## Vigil Engine · V6.3 thử nghiệm
